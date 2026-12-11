@@ -1,1369 +1,1941 @@
 <!DOCTYPE html>
 <html lang="it">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sistema Solare — Simulazione</title>
-<style>
-  :root{
-    --bg:#04060c;
-    --panel:rgba(10,16,30,.82);
-    --border:rgba(120,160,255,.22);
-    --text:#cfe0ff;
-    --dim:#7d90b8;
-    --accent:#57a5ff;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;overflow:hidden;background:var(--bg);font-family:"Segoe UI",system-ui,sans-serif;color:var(--text)}
-  #scene{position:fixed;inset:0}
-  canvas{display:block;touch-action:none}
-
-  .glass{
-    background:var(--panel);
-    border:1px solid var(--border);
-    border-radius:12px;
-    backdrop-filter:blur(10px);
-    -webkit-backdrop-filter:blur(10px);
-    box-shadow:0 8px 32px rgba(0,0,0,.45);
-  }
-
-  /* ---------- barra temporale ---------- */
-  #timebar{
-    position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
-    width:min(980px,calc(100% - 24px));
-    padding:14px 18px 12px;z-index:20;
-  }
-  #dateRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  #dateDisplay{
-    display:flex;flex-direction:column;gap:1px;
-    width:340px;flex:0 0 auto;white-space:nowrap;
-    font-size:1.02rem;font-weight:600;letter-spacing:.3px;
-    font-variant-numeric:tabular-nums;
-  }
-  #dateDisplay .d2{font-size:.72rem;font-weight:500;color:var(--accent)}
-  #speedDisplay{color:var(--accent);font-weight:600;white-space:nowrap}
-  .btn{
-    background:rgba(87,165,255,.12);
-    border:1px solid var(--border);
-    color:var(--text);
-    border-radius:8px;
-    padding:5px 10px;
-    font-size:.82rem;
-    cursor:pointer;
-    transition:background .15s, transform .05s;
-    user-select:none;
-  }
-  .btn:hover{background:rgba(87,165,255,.28)}
-  .btn:active{transform:scale(.96)}
-  .btn.primary{background:rgba(87,165,255,.35);font-weight:600;min-width:84px}
-  .btn.tiny{padding:3px 8px;font-size:.74rem}
-  #stepBtns{display:flex;gap:6px}
-  #playBtns{display:flex;gap:6px;margin-left:auto}
-  #speedRow{display:flex;align-items:center;gap:12px;margin-top:10px}
-  #speedRow label{font-size:.75rem;color:var(--dim);white-space:nowrap}
-  input[type=range]{
-    flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;
-    background:linear-gradient(90deg,#26405f,#57a5ff);outline:none;cursor:pointer;
-  }
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
-    background:#cfe4ff;border:2px solid var(--accent);cursor:grab;
-  }
-  #presets{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-  #dateInput{
-    background:rgba(87,165,255,.08);
-    border:1px solid var(--border);
-    color:var(--text);
-    border-radius:8px;
-    padding:4px 8px;
-    font-size:.78rem;
-    color-scheme:dark;
-  }
-
-  /* ---------- banner eclissi ---------- */
-  #eclipseBanner{
-    position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:25;
-    display:none;align-items:center;gap:8px;
-    padding:7px 16px;border-radius:999px;pointer-events:none;
-    background:var(--panel);border:1px solid var(--border);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    box-shadow:0 8px 32px rgba(0,0,0,.45);
-    font-size:.85rem;font-weight:600;white-space:nowrap;
-  }
-  #eclipseBanner.show{display:flex}
-  #eclipseBanner.lunar{border-color:rgba(255,120,90,.55)}
-  #eclipseBanner.solar{border-color:rgba(255,210,120,.55)}
-
-  /* ---------- sezione prossima eclissi (impostazioni) ---------- */
-  .secTitle{
-    font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--dim);margin-bottom:6px;font-weight:700;
-  }
-  #eclNext{font-size:.78rem;line-height:1.45;margin-bottom:6px;color:#eaf2ff}
-
-  /* ---------- pannello impostazioni ---------- */
-  #settings{
-    position:fixed;left:16px;top:16px;width:250px;z-index:20;
-    padding:14px 16px;
-  }
-  #settingsClose{
-    position:absolute;top:10px;right:12px;cursor:pointer;
-    color:var(--dim);font-size:1rem;display:none;
-  }
-  #settingsClose:hover{color:#fff}
-  #settings h2,#infoPanel h2{
-    font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--dim);margin-bottom:10px;font-weight:700;
-  }
-  .row{margin-bottom:11px}
-  .row .lab{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:4px;color:var(--text)}
-  .row .lab span:last-child{color:var(--accent)}
-  .chk{display:flex;align-items:center;gap:7px;font-size:.8rem;cursor:pointer;padding:3px 0}
-  .chk input{accent-color:var(--accent)}
-  .sep{height:1px;background:var(--border);margin:10px 0}
-
-  /* ---------- pannello info ---------- */
-  #infoPanel{
-    position:fixed;right:16px;top:16px;width:292px;z-index:20;
-    padding:16px;display:none;
-  }
-  #infoPanel.open{display:block}
-  #infoClose{position:absolute;top:10px;right:12px;cursor:pointer;color:var(--dim);font-size:1rem}
-  #infoClose:hover{color:#fff}
-  #infoName{font-size:1.25rem;font-weight:700;margin-bottom:2px}
-  #infoType{color:var(--dim);font-size:.78rem;margin-bottom:12px}
-  .kv{display:flex;justify-content:space-between;font-size:.8rem;padding:4.5px 0;border-bottom:1px dashed rgba(120,160,255,.14)}
-  .kv b{font-weight:600;color:#eaf2ff}
-  .kv span{color:var(--dim)}
-  #infoDesc{font-size:.8rem;line-height:1.5;color:#b9c8e8;margin-top:12px}
-  #followRow{margin-top:12px;display:flex;gap:8px}
-
-  /* ---------- chips corpi celesti ---------- */
-  #chips{
-    position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:19;
-    display:flex;gap:6px;padding:7px 10px;max-width:calc(100% - 340px);flex-wrap:wrap;justify-content:center;
-  }
-  .chip{
-    font-size:.74rem;padding:4px 10px;border-radius:999px;cursor:pointer;
-    border:1px solid transparent;color:var(--dim);white-space:nowrap;
-    transition:all .15s;
-  }
-  .chip:hover{color:#fff}
-  .chip.active{background:rgba(87,165,255,.25);border-color:var(--accent);color:#fff}
-
-  /* ---------- etichette 3D ---------- */
-  .plabel{
-    position:fixed;z-index:10;pointer-events:none;
-    color:#dce8ff;font-size:11px;letter-spacing:.06em;
-    text-shadow:0 0 6px #000,0 0 2px #000;
-    transform:translate(-50%,-160%);
-    transition:opacity .2s;
-  }
-  .plabel::after{
-    content:"";position:absolute;left:50%;top:100%;width:1px;height:7px;
-    background:linear-gradient(#dce8ff88,transparent);
-  }
-  #hint{
-    /* sopra la timebar la cui altezza cambia (--tb-h la mantiene il JS) */
-    position:fixed;bottom:calc(var(--tb-h,150px) + 26px);left:50%;transform:translateX(-50%);
-    color:var(--dim);font-size:.72rem;z-index:15;opacity:.9;pointer-events:none;
-  }
-  /* elementi solo-mobile: nascosti su desktop */
-  #btnSettings,#scrim,#tbToggle{display:none}
-  #infoPanel .grabber{display:none}
-  @media (max-width:860px){
-    #settings{width:200px}
-    #infoPanel{width:250px}
-    #dateDisplay{width:220px;font-size:.9rem}
-  }
-
-  /* ---------- mobile (touch) ---------- */
-  @media (max-width:760px){
-    :root{--panel:rgba(8,13,26,.88)}
-
-    /* tempo: tutto compattato, a tutto schermo */
-    #timebar{
-      left:0;right:0;bottom:0;transform:none;width:auto;
-      border-radius:0;border-left:0;border-right:0;border-bottom:0;
-      padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    }
-    /* grip retrattile: comprime la barra a una sola riga (play + data) */
-    #tbToggle{
-      display:flex;align-items:center;justify-content:center;gap:8px;
-      width:100%;border:0;background:none;cursor:pointer;
-      color:rgba(255,255,255,.55);font-size:.8rem;padding:0 0 8px;
-      touch-action:manipulation;
-    }
-    .tb-grip{width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
-    .tb-chev{transition:transform .2s}
-    #timebar.collapsed .tb-chev{transform:rotate(180deg)}
-    #timebar.collapsed{padding-top:7px}
-    #timebar.collapsed #tbToggle{padding-bottom:5px}
-    #timebar.collapsed #stepBtns,
-    #timebar.collapsed #speedRow,
-    #timebar.collapsed #presets,
-    #timebar.collapsed #speedDisplay,
-    #timebar.collapsed #dateDelta{display:none}
-    #timebar.collapsed #dateDisplay{font-size:.82rem}
-    #timebar.collapsed #btnPlay{min-width:0;padding:6px 10px}
-    #dateRow{gap:8px}
-    #dateDisplay{width:auto;flex:1 1 auto;font-size:.92rem}
-    #dateDisplay .d2{font-size:.66rem}
-    #speedDisplay{font-size:.78rem;white-space:nowrap}
-    #stepBtns{flex-wrap:wrap;gap:5px}
-    .btn{padding:8px 12px;font-size:.85rem;min-height:36px}
-    .btn.tiny{padding:6px 10px;font-size:.72rem;min-height:30px}
-    .btn.primary{min-width:76px}
-    #speedRow label{font-size:.7rem}
-    #presets{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-    #presets::-webkit-scrollbar{display:none}
-    #presets .btn{padding:4px 8px;font-size:.7rem;min-height:28px}
-    input[type=range]::-webkit-slider-thumb{width:20px;height:20px}
-    input[type=range]::-moz-range-thumb{width:20px;height:20px}
-
-    /* chips: barre scorrevoli in alto (1 finger) */
-    #chips{
-      left:8px;right:64px;top:8px;transform:none;max-width:none;
-      justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;
-      padding:6px 8px;gap:5px;
-      scrollbar-width:none;
-    }
-    #chips::-webkit-scrollbar{display:none}
-    .chip{min-height:30px;display:inline-flex;align-items:center;padding:5px 11px;font-size:.72rem}
-
-    /* hint: sotto le chips, testuale */
-    #hint{
-      left:0;right:0;bottom:auto;top:56px;transform:none;text-align:center;
-      font-size:.66rem;opacity:.75;
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Solare — Simulazione</title>
+  <style>
+    :root {
+      --bg: #04060c;
+      --panel: rgba(10, 16, 30, .82);
+      --border: rgba(120, 160, 255, .22);
+      --text: #cfe0ff;
+      --dim: #7d90b8;
+      --accent: #57a5ff;
     }
 
-    /* pannello impostazioni: off-canvas con toggle */
-    #settings{
-      left:0;top:0;width:270px;max-width:84vw;height:100%;border-radius:0;
-      border-top:0;border-bottom:0;border-left:0;
-      transform:translateX(-104%);
-      transition:transform .25s ease;
-      overflow-y:auto;
-      padding:16px 14px calc(16px + env(safe-area-inset-bottom));
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
     }
-    #settings.open{transform:none}
-    #settingsClose{display:block}
-    #settings h2{margin-bottom:8px}
-    .row .lab{font-size:.74rem}
-    .chk{font-size:.78rem;padding:2px 0}
-    #btnSettings{
-      display:inline-flex;align-items:center;justify-content:center;
-      position:fixed;right:12px;top:9.5px;z-index:21;
-      width:42px;height:42px;border-radius:10px;font-size:1.1rem;
-      background:var(--panel);border:1px solid var(--border);
-      color:var(--text);cursor:pointer;
-      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    }
-    #scrim{
-      display:block;
-      position:fixed;inset:0;z-index:18;background:rgba(0,0,0,.35);
-      opacity:0;pointer-events:none;transition:opacity .2s;
-    }
-    #scrim.open{opacity:1;pointer-events:auto}
 
-    /* pannello info: bottom-sheet appoggiato SOPRA la barra temporale
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--text)
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0
+    }
+
+    canvas {
+      display: block;
+      touch-action: none
+    }
+
+    .glass {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+    }
+
+    /* ---------- barra temporale ---------- */
+    #timebar {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      width: min(980px, calc(100% - 24px));
+      padding: 14px 18px 12px;
+      z-index: 20;
+    }
+
+    #dateRow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    #dateDisplay {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      width: 340px;
+      flex: 0 0 auto;
+      white-space: nowrap;
+      font-size: 1.02rem;
+      font-weight: 600;
+      letter-spacing: .3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #dateDisplay .d2 {
+      font-size: .72rem;
+      font-weight: 500;
+      color: var(--accent)
+    }
+
+    #speedDisplay {
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap
+    }
+
+    .btn {
+      background: rgba(87, 165, 255, .12);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: .82rem;
+      cursor: pointer;
+      transition: background .15s, transform .05s;
+      user-select: none;
+    }
+
+    .btn:hover {
+      background: rgba(87, 165, 255, .28)
+    }
+
+    .btn:active {
+      transform: scale(.96)
+    }
+
+    .btn.primary {
+      background: rgba(87, 165, 255, .35);
+      font-weight: 600;
+      min-width: 84px
+    }
+
+    .btn.tiny {
+      padding: 3px 8px;
+      font-size: .74rem
+    }
+
+    #stepBtns {
+      display: flex;
+      gap: 6px
+    }
+
+    #playBtns {
+      display: flex;
+      gap: 6px;
+      margin-left: auto
+    }
+
+    #speedRow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px
+    }
+
+    #speedRow label {
+      font-size: .75rem;
+      color: var(--dim);
+      white-space: nowrap
+    }
+
+    input[type=range] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #26405f, #57a5ff);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #cfe4ff;
+      border: 2px solid var(--accent);
+      cursor: grab;
+    }
+
+    #presets {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 8px
+    }
+
+    #dateInput {
+      background: rgba(87, 165, 255, .08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: .78rem;
+      color-scheme: dark;
+    }
+
+    /* ---------- banner eclissi ---------- */
+    #eclipseBanner {
+      position: fixed;
+      left: 50%;
+      top: 64px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      pointer-events: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+      font-size: .85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    #eclipseBanner.show {
+      display: flex
+    }
+
+    #eclipseBanner.lunar {
+      border-color: rgba(255, 120, 90, .55)
+    }
+
+    #eclipseBanner.solar {
+      border-color: rgba(255, 210, 120, .55)
+    }
+
+    /* ---------- sezione prossima eclissi (impostazioni) ---------- */
+    .secTitle {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      color: var(--dim);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    #eclNext {
+      font-size: .78rem;
+      line-height: 1.45;
+      margin-bottom: 6px;
+      color: #eaf2ff
+    }
+
+    /* ---------- pannello impostazioni ---------- */
+    #settings {
+      position: fixed;
+      left: 16px;
+      top: 16px;
+      width: 250px;
+      z-index: 20;
+      padding: 14px 16px;
+    }
+
+    #settingsClose {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      cursor: pointer;
+      color: var(--dim);
+      font-size: 1rem;
+      display: none;
+    }
+
+    #settingsClose:hover {
+      color: #fff
+    }
+
+    #settings h2,
+    #infoPanel h2 {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      color: var(--dim);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .row {
+      margin-bottom: 11px
+    }
+
+    .row .lab {
+      display: flex;
+      justify-content: space-between;
+      font-size: .78rem;
+      margin-bottom: 4px;
+      color: var(--text)
+    }
+
+    .row .lab span:last-child {
+      color: var(--accent)
+    }
+
+    .chk {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: .8rem;
+      cursor: pointer;
+      padding: 3px 0
+    }
+
+    .chk input {
+      accent-color: var(--accent)
+    }
+
+    .sep {
+      height: 1px;
+      background: var(--border);
+      margin: 10px 0
+    }
+
+    /* ---------- pannello info ---------- */
+    #infoPanel {
+      position: fixed;
+      right: 16px;
+      top: 16px;
+      width: 292px;
+      z-index: 20;
+      padding: 16px;
+      display: none;
+    }
+
+    #infoPanel.open {
+      display: block
+    }
+
+    #infoClose {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      cursor: pointer;
+      color: var(--dim);
+      font-size: 1rem
+    }
+
+    #infoClose:hover {
+      color: #fff
+    }
+
+    #infoName {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 2px
+    }
+
+    #infoType {
+      color: var(--dim);
+      font-size: .78rem;
+      margin-bottom: 12px
+    }
+
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      font-size: .8rem;
+      padding: 4.5px 0;
+      border-bottom: 1px dashed rgba(120, 160, 255, .14)
+    }
+
+    .kv b {
+      font-weight: 600;
+      color: #eaf2ff
+    }
+
+    .kv span {
+      color: var(--dim)
+    }
+
+    #infoDesc {
+      font-size: .8rem;
+      line-height: 1.5;
+      color: #b9c8e8;
+      margin-top: 12px
+    }
+
+    #followRow {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px
+    }
+
+    /* ---------- chips corpi celesti ---------- */
+    #chips {
+      position: fixed;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      z-index: 19;
+      display: flex;
+      gap: 6px;
+      padding: 7px 10px;
+      max-width: calc(100% - 340px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .chip {
+      font-size: .74rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      color: var(--dim);
+      white-space: nowrap;
+      transition: all .15s;
+    }
+
+    .chip:hover {
+      color: #fff
+    }
+
+    .chip.active {
+      background: rgba(87, 165, 255, .25);
+      border-color: var(--accent);
+      color: #fff
+    }
+
+    /* ---------- etichette 3D ---------- */
+    .plabel {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+      color: #dce8ff;
+      font-size: 11px;
+      letter-spacing: .06em;
+      text-shadow: 0 0 6px #000, 0 0 2px #000;
+      transform: translate(-50%, -160%);
+      transition: opacity .2s;
+    }
+
+    .plabel::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1px;
+      height: 7px;
+      background: linear-gradient(#dce8ff88, transparent);
+    }
+
+    #hint {
+      /* sopra la timebar la cui altezza cambia (--tb-h la mantiene il JS) */
+      position: fixed;
+      bottom: calc(var(--tb-h, 150px) + 26px);
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--dim);
+      font-size: .72rem;
+      z-index: 15;
+      opacity: .9;
+      pointer-events: none;
+    }
+
+    /* elementi solo-mobile: nascosti su desktop */
+    #btnSettings,
+    #scrim,
+    #tbToggle {
+      display: none
+    }
+
+    #infoPanel .grabber {
+      display: none
+    }
+
+    @media (max-width:860px) {
+      #settings {
+        width: 200px
+      }
+
+      #infoPanel {
+        width: 250px
+      }
+
+      #dateDisplay {
+        width: 220px;
+        font-size: .9rem
+      }
+    }
+
+    /* ---------- mobile (touch) ---------- */
+    @media (max-width:760px) {
+      :root {
+        --panel: rgba(8, 13, 26, .88)
+      }
+
+      /* tempo: tutto compattato, a tutto schermo */
+      #timebar {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        transform: none;
+        width: auto;
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      }
+
+      /* grip retrattile: comprime la barra a una sola riga (play + data) */
+      #tbToggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        color: rgba(255, 255, 255, .55);
+        font-size: .8rem;
+        padding: 0 0 8px;
+        touch-action: manipulation;
+      }
+
+      .tb-grip {
+        width: 34px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, .35)
+      }
+
+      .tb-chev {
+        transition: transform .2s
+      }
+
+      #timebar.collapsed .tb-chev {
+        transform: rotate(180deg)
+      }
+
+      #timebar.collapsed {
+        padding-top: 7px
+      }
+
+      #timebar.collapsed #tbToggle {
+        padding-bottom: 5px
+      }
+
+      #timebar.collapsed #stepBtns,
+      #timebar.collapsed #speedRow,
+      #timebar.collapsed #presets,
+      #timebar.collapsed #speedDisplay,
+      #timebar.collapsed #dateDelta {
+        display: none
+      }
+
+      #timebar.collapsed #dateDisplay {
+        font-size: .82rem
+      }
+
+      #timebar.collapsed #btnPlay {
+        min-width: 0;
+        padding: 6px 10px
+      }
+
+      #dateRow {
+        gap: 8px
+      }
+
+      #dateDisplay {
+        width: auto;
+        flex: 1 1 auto;
+        font-size: .92rem
+      }
+
+      #dateDisplay .d2 {
+        font-size: .66rem
+      }
+
+      #speedDisplay {
+        font-size: .78rem;
+        white-space: nowrap
+      }
+
+      #stepBtns {
+        flex-wrap: wrap;
+        gap: 5px
+      }
+
+      .btn {
+        padding: 8px 12px;
+        font-size: .85rem;
+        min-height: 36px
+      }
+
+      .btn.tiny {
+        padding: 6px 10px;
+        font-size: .72rem;
+        min-height: 30px
+      }
+
+      .btn.primary {
+        min-width: 76px
+      }
+
+      #speedRow label {
+        font-size: .7rem
+      }
+
+      #presets {
+        gap: 4px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none
+      }
+
+      #presets::-webkit-scrollbar {
+        display: none
+      }
+
+      #presets .btn {
+        padding: 4px 8px;
+        font-size: .7rem;
+        min-height: 28px
+      }
+
+      input[type=range]::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px
+      }
+
+      input[type=range]::-moz-range-thumb {
+        width: 20px;
+        height: 20px
+      }
+
+      /* chips: barre scorrevoli in alto (1 finger) */
+      #chips {
+        left: 8px;
+        right: 64px;
+        top: 8px;
+        transform: none;
+        max-width: none;
+        justify-content: flex-start;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding: 6px 8px;
+        gap: 5px;
+        scrollbar-width: none;
+      }
+
+      #chips::-webkit-scrollbar {
+        display: none
+      }
+
+      .chip {
+        min-height: 30px;
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 11px;
+        font-size: .72rem
+      }
+
+      /* hint: sotto le chips, testuale */
+      #hint {
+        left: 0;
+        right: 0;
+        bottom: auto;
+        top: 56px;
+        transform: none;
+        text-align: center;
+        font-size: .66rem;
+        opacity: .75;
+      }
+
+      /* pannello impostazioni: off-canvas con toggle */
+      #settings {
+        left: 0;
+        top: 0;
+        width: 270px;
+        max-width: 84vw;
+        height: 100%;
+        border-radius: 0;
+        border-top: 0;
+        border-bottom: 0;
+        border-left: 0;
+        transform: translateX(-104%);
+        transition: transform .25s ease;
+        overflow-y: auto;
+        padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+      }
+
+      #settings.open {
+        transform: none
+      }
+
+      #settingsClose {
+        display: block
+      }
+
+      #settings h2 {
+        margin-bottom: 8px
+      }
+
+      .row .lab {
+        font-size: .74rem
+      }
+
+      .chk {
+        font-size: .78rem;
+        padding: 2px 0
+      }
+
+      #btnSettings {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: 12px;
+        top: 9.5px;
+        z-index: 21;
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        font-size: 1.1rem;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+        cursor: pointer;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      #scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 18;
+        background: rgba(0, 0, 0, .35);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s;
+      }
+
+      #scrim.open {
+        opacity: 1;
+        pointer-events: auto
+      }
+
+      /* pannello info: bottom-sheet appoggiato SOPRA la barra temporale
        (la cui altezza reale arriva in --tb-h dal JS: resta sopra anche se
        la barra cambia altezza — retrattile, safe-area, pulsanti, ecc.) */
-    #infoPanel{
-      left:0;right:0;bottom:var(--tb-h,120px);top:auto;width:auto;max-height:56vh;
-      border-radius:14px 14px 0 0;border-bottom:0;border-left:0;border-right:0;
-      display:block;visibility:hidden;transform:translateY(104%);
-      transition:transform .25s ease, visibility 0s .25s;
-      overflow-y:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
-    }
-    #infoPanel.open{visibility:visible;transform:none;transition:transform .25s ease}
-    #infoClose{font-size:1.2rem;padding:3px 10px}
-    /* tipografia compatta per schermi piccoli */
-    #infoName{font-size:1.05rem}
-    #infoType{font-size:.72rem;margin-bottom:8px}
-    .kv{font-size:.76rem;padding:3.5px 0}
-    #infoDesc{font-size:.74rem;line-height:1.45;margin-top:8px}
-    /* stato collassato: barra compatta con nome + X */
-    #infoPanel.collapsed{max-height:none}
-    #infoPanel.collapsed #sheetBody{display:none}
-    #infoPanel .grabber{
-      position:relative;display:block;width:96px;height:26px;margin:0 auto -6px;
-      cursor:pointer;touch-action:manipulation;
-    }
-    #infoPanel .grabber::before{
-      content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-      width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);
-    }
-    #infoPanel .grabber::after{
-      content:"▾";position:absolute;right:0;top:50%;transform:translate(-18px, -10px);
-      font-size:.8rem;color:rgba(255,255,255,.55);
-    }
-    #infoPanel.collapsed .grabber::after{content:"▴"}
-    #infoPanel #followRow{margin-top:14px;gap:8px}
-    #infoPanel #followRow .btn{flex:1}
-
-    /* campo data + banner eclissi (mobile) */
-    #dateInput{padding:7px 8px;font-size:.8rem;min-height:36px}
-    #eclipseBanner{top:56px;font-size:.72rem;padding:5px 12px}
-  }
-</style>
-</head>
-<body>
-<div id="scene"></div>
-<button id="btnSettings" aria-label="Impostazioni">⚙</button>
-<div id="scrim"></div>
-
-<!-- chips corpi celesti -->
-<div id="chips" class="glass"></div>
-
-<!-- banner eclissi in corso -->
-<div id="eclipseBanner" role="status"></div>
-
-<!-- impostazioni -->
-<div id="settings" class="glass">
-  <span id="settingsClose" aria-label="Chiudi impostazioni">✕</span>
-  <h2>Impostazioni</h2>
-  <div class="row">
-    <div class="lab"><span>Compressione distanza</span><span id="distVal"></span></div>
-    <input id="distSlider" type="range" min="40" max="110" step="1" value="60">
-  </div>
-  <div class="row">
-    <div class="lab"><span>Dimensioni corpi</span><span id="sizeVal"></span></div>
-    <input id="sizeSlider" type="range" min="0.5" max="2.5" step="0.05" value="1">
-  </div>
-  <div class="sep"></div>
-  <label class="chk"><input type="checkbox" id="chkOrbits" checked> Ellissi orbitali</label>
-  <label class="chk"><input type="checkbox" id="chkTexReal" checked> Texture reali (richiede Internet)</label>
-  <label class="chk"><input type="checkbox" id="chkLabels" checked> Etichette</label>
-  <label class="chk"><input type="checkbox" id="chkStars" checked> Stelle di sfondo</label>
-  <div class="sep"></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">
-    <button class="btn tiny" id="btnTop">Vista dall'alto</button>
-    <button class="btn tiny" id="btnPlane">Vista dal piano</button>
-    <button class="btn tiny" id="btnResetCam">↺ Camera</button>
-    <button class="btn tiny" id="btnResetSet">↺ Reset</button>
-  </div>
-  <div class="sep"></div>
-  <h3 class="secTitle">Prossima eclissi</h3>
-  <div id="eclNext">—</div>
-  <button class="btn tiny" id="btnEclGo">🌘 Vai all'eclissi</button>
-</div>
-
-<!-- pannello info -->
-<div id="infoPanel" class="glass">
-  <div class="grabber" id="infoGrabber" role="button" aria-label="Comprimi/espandi pannello" title="Comprimi/espandi"></div>
-  <span id="infoClose">✕</span>
-  <div id="infoName">—</div>
-  <div id="sheetBody">
-    <div id="infoType">—</div>
-    <div id="infoKV"></div>
-    <div id="infoDesc"></div>
-    <div id="followRow">
-      <button class="btn" id="btnFocus">🔭 Avvicina</button>
-    </div>
-  </div>
-</div>
-
-<!-- barra temporale -->
-<div id="timebar" class="glass">
-  <button id="tbToggle" aria-expanded="true" aria-label="Mostra o nascondi i controlli del tempo">
-    <span class="tb-grip"></span><span class="tb-chev">▾</span>
-  </button>
-  <div id="dateRow">
-    <button class="btn primary" id="btnPlay">⏸ Pausa</button>
-    <div id="dateDisplay"><span id="dateMain">—</span><span id="dateDelta" class="d2"></span></div>
-    <div id="speedDisplay">—</div>
-    <div id="stepBtns">
-      <button class="btn tiny" data-step="-1">−1g</button>
-      <button class="btn tiny" data-step="-30.44">−1m</button>
-      <button class="btn tiny" data-step="30.44">+1m</button>
-      <button class="btn tiny" data-step="1">+1g</button>
-      <button class="btn tiny" id="btnToday">Oggi</button>
-      <input type="datetime-local" id="dateInput" aria-label="Imposta data e ora">
-    </div>
-  </div>
-  <div id="speedRow">
-    <label>Velocità</label>
-    <input id="speedSlider" type="range" min="0" max="100" step="0.5" value="58">
-  </div>
-  <div id="presets"></div>
-</div>
-
-<div id="hint">trascina per ruotare · rotella per zoom · clic su un pianeta per i dettagli</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-"use strict";
-/* =========================================================
-   DATI ORBITALI (J2000) — elementi kepleriani reali
-   a: semiasse (AU)  e: eccentricità  i: inclinazione
-   Omega: nodo ascendente  omega: longitudine del perielio
-   L0: longitudine media a J2000  T: periodo (giorni)
-   ========================================================= */
-const AU_KM = 1.495978707e8, GM_SUN = 1.32712440018e11; // km^3/s^2
-const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-const DEG = Math.PI / 180;
-
-const PLANETS = [
-  { id:"mercurio", name:"Mercurio", a:0.38710, e:0.20563, i:7.005, Omega:48.331, omega:29.124, L0:252.251, T:87.969,
-    rKm:2439.7, rotD:58.646, tilt:0.03, type:"Pianeta roccioso",
-    fact:{ d:"4 879 km", m:"3,30 × 10²³ kg", per:"88 giorni", day:"58,6 giorni", tilt:"0,03°", moons:"0" },
-    desc:"Il pianeta più piccolo e più vicino al Sole. Senza atmosfera significativa, la sua superficie oscilla da −173 °C a +427 °C, ed è coperta di crateri come la Luna." },
-  { id:"venere", name:"Venere", a:0.72333, e:0.00677, i:3.395, Omega:76.680, omega:54.884, L0:181.980, T:224.701,
-    rKm:6051.8, rotD:-243.025, tilt:177.4, type:"Pianeta roccioso",
-    fact:{ d:"12 104 km", m:"4,87 × 10²⁴ kg", per:"225 giorni", day:"243 g (retrogrado)", tilt:"177,4°", moons:"0" },
-    desc:"Il pianeta più caldo (≈465 °C) per effetto serra dell'atmosfera di CO₂. Ruota all'indietro e così lentamente che a completare una rotazione impiega 243 giorni: più del suo anno." },
-  { id:"terra", name:"Terra", a:1.00000, e:0.01671, i:0.0, Omega:-11.26, omega:114.21, L0:100.464, T:365.256,
-    rKm:6371.0, rotD:0.99727, tilt:23.44, type:"Pianeta roccioso",
-    fact:{ d:"12 756 km", m:"5,97 × 10²⁴ kg", per:"365,25 giorni", day:"23,9 h", tilt:"23,4°", moons:"1" },
-    desc:"Il nostro pianeta: l'unico luogo conosciuto con la vita. 71% della superficie è oceanico e il campo magnetico ci protegge dai raggi cosmici." },
-  { id:"marte", name:"Marte", a:1.52368, e:0.09340, i:1.850, Omega:49.579, omega:286.502, L0:355.453, T:686.980,
-    rKm:3389.5, rotD:1.02595, tilt:25.19, type:"Pianeta roccioso",
-    fact:{ d:"6 792 km", m:"6,42 × 10²³ kg", per:"687 giorni", day:"24,6 h", tilt:"25,2°", moons:"2" },
-    desc:"Il Pianeta Rosso, ricoperto di ossido di ferro. Ospita il Monte Olimpo, il vulcano più alto del Sistema Solare (21,9 km), e il Valles Marineris." },
-  { id:"giove", name:"Giove", a:5.20260, e:0.04849, i:1.303, Omega:100.474, omega:274.255, L0:34.396, T:4332.589,
-    rKm:69911, rotD:0.41354, tilt:3.13, type:"Gigante gassoso",
-    fact:{ d:"142 984 km", m:"1,90 × 10²⁷ kg", per:"11,86 anni", day:"9,9 h", tilt:"3,1°", moons:"115" },
-    desc:"Il gigante del Sistema Solare: più massivo di tutti gli altri pianeti messi insieme. La Grande Macchia Rossa è una tempesta grande quasi quanto la Terra." },
-  { id:"saturno", name:"Saturno", a:9.53707, e:0.05551, i:2.489, Omega:113.666, omega:339.392, L0:49.954, T:10759.22,
-    rKm:58232, rotD:0.44401, tilt:26.73, type:"Gigante gassoso",
-    fact:{ d:"120 536 km", m:"5,68 × 10²⁶ kg", per:"29,45 anni", day:"10,7 h", tilt:"26,7°", moons:"293" },
-    desc:"Famoso per l'anello di ghiaccio e roccia, largo fino a 280 000 km ma spesso meno di 1 km. È il pianeta meno denso: galleggerebbe in un oceano sufficientemente grande." },
-  { id:"uranio", name:"Urano", a:19.2184, e:0.04630, i:0.773, Omega:74.017, omega:96.661, L0:314.424, T:30688.5,
-    rKm:25362, rotD:-0.71833, tilt:97.77, type:"Gigante di ghiaccio",
-    fact:{ d:"51 118 km", m:"8,68 × 10²⁵ kg", per:"84,0 anni", day:"17,2 h (retrogrado)", tilt:"97,8°", moons:"29" },
-    desc:"Un gigante di ghiaccio con l'asse quasi sdraiato: forse a causa di un antico impatto. Ruota 'sul fianco' e ogni polo riceve 42 anni di luce e 42 di buio." },
-  { id:"nettuno", name:"Nettuno", a:30.1104, e:0.01023, i:1.770, Omega:131.784, omega:273.187, L0:304.349, T:60182.0,
-    rKm:24622, rotD:0.67125, tilt:28.32, type:"Gigante di ghiaccio",
-    fact:{ d:"49 528 km", m:"1,02 × 10²⁶ kg", per:"164,8 anni", day:"16,1 h", tilt:"28,3°", moons:"16" },
-    desc:"Il pianeta più esterno, con i venti più veloci del Sistema Solare (≈2 100 km/h). È stato scoperto 'sulla carta' nel 1846 grazie alla sua influenza gravitazionale." },
-];
-const SUN = { name:"Sole", rKm:695700,
-  fact:{ d:"1 392 700 km", m:"1,99 × 10³⁰ kg", per:"—", day:"25–35 giorni (rotazione)", tilt:"7,25°", moons:"—" },
-  desc:"La nostra stella, una nana gialla di 4,6 miliardi di anni. Contiene il 99,86% della massa del Sistema Solare e la sua luce impiega 8 minuti e 20 secondi a raggiungerci." };
-const MOON = { name:"Luna", rKm:1737.4, rotD:27.322, T:27.322,
-  fact:{ d:"3 475 km", m:"7,35 × 10²² kg", per:"27,3 giorni (Terra)", day:"27,3 g (sincrona)", tilt:"6,7°", moons:"—" },
-  desc:"Il satellite naturale della Terra, a circa 384 400 km. È in rotazione sincrona, quindi mostra sempre la stessa faccia, e si allontana di 3,8 cm ogni anno." };
-
-/* ---------- stato ---------- */
-let simDays = (Date.now() - J2000_MS) / 86400000;   // giorni dal J2000
-let playing = true;
-let speed = Math.pow(10, 58/100*6.5 - 3.5);          // giorni simulati / secondo reale (coerente con lo slider iniziale a 58)
-let distK = 60;                                       // compressione distanza
-let sizeK = 1;                                        // scala dimensioni
-const COMPRESS = 0.72;
-let followId = null;
-let useRealTextures = true;   // texture reali (web) on/off
-
-/* ---------- three ---------- */
-const sceneEl = document.getElementById("scene");
-let renderer, scene, camera, sun, stars;
-const planetObjs = {};        // id -> {pivot, mesh, tiltG, hit, data, labelEl}
-let moonObj = null;
-
-try {
-  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:"high-performance" });
-} catch (e) {
-  sceneEl.innerHTML = '<p style="color:#fff;padding:40px;font-family:sans-serif">WebGL non disponibile su questo dispositivo/browser.</p>';
-  throw e;
-}
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputEncoding = THREE.sRGBEncoding;   // gamma corretta per le texture reali
-sceneEl.appendChild(renderer.domElement);
-scene = new THREE.Scene();
-camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 20000);
-
-scene.add(new THREE.AmbientLight(0x8899bb, 0.30));
-const sunLight = new THREE.PointLight(0xfff4e0, 1.7, 0, 0);
-scene.add(sunLight);
-
-/* ---------- texture procedurali ---------- */
-function makeCanvas(w,h){ const c=document.createElement("canvas"); c.width=w; c.height=h; return c; }
-function tex(c){ const t=new THREE.CanvasTexture(c); t.anisotropy=4; t.encoding=THREE.sRGBEncoding; return t; }
-function noiseBlobs(ctx,w,h,n,rMin,rMax,colors,alpha){
-  for(let i=0;i<n;i++){
-    const r=rMin+Math.random()*(rMax-rMin);
-    const x=Math.random()*w,y=Math.random()*h;
-    const g2=ctx.createRadialGradient(x,y,0,x,y,r);
-    const col=colors[(Math.random()*colors.length)|0];
-    g2.addColorStop(0,col); g2.addColorStop(1,"rgba(0,0,0,0)");
-    ctx.globalAlpha=alpha; ctx.fillStyle=g2;
-    ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
-  }
-  ctx.globalAlpha=1;
-}
-function bandedTexture(palette, opts={}){
-  const c=makeCanvas(512,256), ctx=c.getContext("2d");
-  ctx.fillStyle=palette[0]; ctx.fillRect(0,0,512,256);
-  ctx.filter="blur(5px)";
-  let y=0;
-  while(y<256){
-    const h=6+Math.random()*26;
-    const col=palette[(Math.random()*palette.length)|0];
-    ctx.globalAlpha=0.55+Math.random()*0.45;
-    ctx.fillStyle=col;
-    ctx.fillRect(-8,y,528,h);
-    y+=h;
-  }
-  ctx.filter="none"; ctx.globalAlpha=1;
-  if(opts.spot){ // grande macchia (Giove/Nettuno)
-    ctx.globalAlpha=0.75; ctx.fillStyle=opts.spot;
-    ctx.beginPath(); ctx.ellipse(140,172,34,14,0,0,7); ctx.fill(); ctx.globalAlpha=1;
-  }
-  noiseBlobs(ctx,512,256,60,4,14,opts.noise||["rgba(255,255,255,.05)"],0.5);
-  return tex(c);
-}
-function rockyTexture(base, colors, opts={}){
-  const c=makeCanvas(512,256), ctx=c.getContext("2d");
-  const g=ctx.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,base[0]); g.addColorStop(.5,base[1]); g.addColorStop(1,base[0]);
-  ctx.fillStyle=g; ctx.fillRect(0,0,512,256);
-  noiseBlobs(ctx,512,256,220,3,16,colors,0.35);
-  if(opts.poles){ ctx.globalAlpha=.85; ctx.fillStyle="#f4f8ff"; ctx.fillRect(0,0,512,14); ctx.fillRect(0,242,512,14); ctx.globalAlpha=1; }
-  return tex(c);
-}
-function earthTexture(){
-  const c=makeCanvas(512,256), ctx=c.getContext("2d");
-  const g=ctx.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,"#0d2e63"); g.addColorStop(.5,"#155aa8"); g.addColorStop(1,"#0d2e63");
-  ctx.fillStyle=g; ctx.fillRect(0,0,512,256);
-  // continenti: blob verdi/marroni
-  for(let i=0;i<26;i++){
-    const x=Math.random()*512, y=40+Math.random()*176;
-    const g2=ctx.createRadialGradient(x,y,0,x,y,10+Math.random()*34);
-    const col=Math.random()<.6?"#2e7d32":"#6d8f4e";
-    g2.addColorStop(0,col); g2.addColorStop(.75,col+"aa"); g2.addColorStop(1,"rgba(0,0,0,0)");
-    ctx.fillStyle=g2; ctx.beginPath();
-    ctx.ellipse(x,y,12+Math.random()*30,8+Math.random()*22,Math.random()*3,0,7); ctx.fill();
-  }
-  // calotte polari
-  ctx.globalAlpha=.9; ctx.fillStyle="#eef6ff";
-  ctx.fillRect(0,0,512,16); ctx.fillRect(0,240,512,16);
-  // nuvole
-  ctx.globalAlpha=.5;
-  noiseBlobs(ctx,512,256,60,4,18,["#ffffff"],0.35);
-  ctx.globalAlpha=1;
-  return tex(c);
-}
-function sunTexture(){
-  const c=makeCanvas(512,256), ctx=c.getContext("2d");
-  ctx.fillStyle="#ff9500"; ctx.fillRect(0,0,512,256);
-  noiseBlobs(ctx,512,256,90,6,26,["#ffd54a","#ffb300","#ff6d00","#fff176"],0.55);
-  return tex(c);
-}
-function ringTexture(){
-  const c=makeCanvas(256,8), ctx=c.getContext("2d");
-  for(let x=0;x<256;x++){
-    const t=x/256;
-    let a = t<.08?0 : 0.15+0.75*Math.abs(Math.sin(t*47)+Math.sin(t*93)*.5);
-    if(t>.42&&t<.5) a*=0.15;               // divisione di Cassini
-    if(t>.9) a*= (1-t)/0.1*0.3;
-    const l=190+Math.random()*40;
-    ctx.fillStyle=`rgba(${l},${l-14},${l-44},${a})`;
-    ctx.fillRect(x,0,1,8);
-  }
-  return tex(c);
-}
-/* ---------- texture reali (fotografiche) ---------- */
-const TEX_BASE="https://raw.githubusercontent.com/pyvista/data/master/Data/solar_textures/";
-const TEX_URLS={
-  sole:   TEX_BASE+"sun.jpg",
-  mercurio:TEX_BASE+"mercury.jpg",
-  venere: TEX_BASE+"venus_atmosphere.jpg",
-  terra:  "https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/planets/earth_day_4096.jpg",
-  marte:  TEX_BASE+"mars.jpg",
-  giove:  TEX_BASE+"jupiter.jpg",
-  saturno:TEX_BASE+"saturn.jpg",
-  uranio: TEX_BASE+"uranus.jpg",
-  nettuno:TEX_BASE+"neptune.jpg",
-  luna:   TEX_BASE+"moon.jpg",
-  anelli: TEX_BASE+"saturn_ring_alpha.png"
-};
-const texLoader=new THREE.TextureLoader(); texLoader.setCrossOrigin("anonymous");
-const texCache={}; // id -> {tex, status:"ok"|"err"}
-function prepTex(t, encoding){
-  t.anisotropy=8;
-  if(encoding) t.encoding=encoding;
-  t.wrapS=THREE.RepeatWrapping;
-  t.needsUpdate=true;
-  return t;
-}
-function applyTextureMaps(){
-  if(!moonObj) return;
-  // pianeti
-  PLANETS.forEach(p=>{
-    const o=planetObjs[p.id]; if(!o) return;
-    const ent=texCache[p.id];
-    const want=(useRealTextures && ent && ent.status==="ok") ? ent.tex : null;
-    o.mesh.material.map = want || o.fallbackMap;
-    o.mesh.material.needsUpdate=true;
-    if(o.id==="terra" && o.clouds){
-      const ce=texCache["terra_nuvole"];
-      const cw=(useRealTextures && ce && ce.status==="ok") ? ce.tex : null;
-      o.clouds.visible=!!cw;
-      if(cw) o.clouds.material.map=cw;
-    }
-  });
-  // Sole
-  const se=texCache.sole;
-  sun.material.map=(useRealTextures && se && se.status==="ok") ? se.tex : sun.userData.fallbackMap;
-  sun.material.needsUpdate=true;
-  // Luna
-  const le=texCache.luna;
-  moonObj.mesh.material.map=(useRealTextures && le && le.status==="ok") ? le.tex : moonObj.mesh.userData.fallbackMap;
-  moonObj.mesh.material.needsUpdate=true;
-  // anelli di Saturno
-  const an=texCache.anelli;
-  const so=planetObjs.saturno;
-  if(so && so.ringMat){
-    so.ringMat.map=(useRealTextures && an && an.status==="ok") ? an.tex : so.fallbackRingMap;
-    so.ringMat.needsUpdate=true;
-  }
-}
-function loadRealTextures(){
-  if(!useRealTextures) return;
-  PLANETS.forEach(p=>{ if(!texCache[p.id]) loadTexMap(p.id, TEX_URLS[p.id], THREE.sRGBEncoding); });
-  if(!texCache.terra_nuvole) loadTexMap("terra_nuvole", "https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/planets/earth_clouds_1024.png", THREE.sRGBEncoding);
-  if(!texCache.sole) loadTexMap("sole", TEX_URLS.sole, THREE.sRGBEncoding);
-  if(!texCache.luna) loadTexMap("luna", TEX_URLS.luna, THREE.sRGBEncoding);
-  if(!texCache.anelli) loadTexMap("anelli", TEX_URLS.anelli);
-}
-function loadTexMap(id, url, encoding){
-  const entry={tex:null, status:"pending"};
-  texCache[id]=entry;
-  texLoader.load(url, t=>{
-    entry.tex=t; entry.status="ok";
-    prepTex(t, encoding);
-    applyTextureMaps();
-  }, undefined, ()=>{ entry.status="err"; applyTextureMaps(); });
-}
-
-function glowTexture(){
-  const c=makeCanvas(256,256), ctx=c.getContext("2d");
-  const g=ctx.createRadialGradient(128,128,0,128,128,128);
-  g.addColorStop(0,"rgba(255,230,180,.95)");
-  g.addColorStop(.25,"rgba(255,190,90,.55)");
-  g.addColorStop(.55,"rgba(255,140,40,.14)");
-  g.addColorStop(1,"rgba(255,120,20,0)");
-  ctx.fillStyle=g; ctx.fillRect(0,0,256,256);
-  return tex(c);
-}
-
-/* ---------- fisica: posizione kepleriana ---------- */
-function solveKepler(M, e){
-  let E = e < 0.8 ? M : Math.PI;
-  for(let i=0;i<12;i++){
-    const f = E - e*Math.sin(E) - M;
-    E -= f / (1 - e*Math.cos(E));
-    if(Math.abs(f) < 1e-9) break;
-  }
-  return E;
-}
-function eclipticFromE(p, E){
-  // coordinate nel piano orbitale (AU)
-  const xo = p.a*(Math.cos(E) - p.e);
-  const yo = p.a*Math.sqrt(1-p.e*p.e)*Math.sin(E);
-  const w = p.omega*DEG, i = p.i*DEG, O = p.Omega*DEG;
-  const x1 = Math.cos(w)*xo - Math.sin(w)*yo;
-  const y1 = Math.sin(w)*xo + Math.cos(w)*yo;
-  const x2 = x1, y2 = Math.cos(i)*y1, z2 = Math.sin(i)*y1;
-  return {
-    X: Math.cos(O)*x2 - Math.sin(O)*y2,
-    Y: Math.sin(O)*x2 + Math.cos(O)*y2,
-    Z: z2
-  };
-}
-function sceneScale(rAU){ return distK * Math.pow(rAU, COMPRESS) / rAU; }
-function planetScenePos(p, tDays){
-  const n = 360 / p.T; // gradi/giorno
-  const L = p.L0 + n*tDays;
-  const M = ((L - (p.Omega + p.omega)) % 360 + 360) % 360 * DEG;
-  const E = solveKepler(M, p.e);
-  const e0 = eclipticFromE(p, E);
-  const r = Math.hypot(e0.X, e0.Y, e0.Z);
-  const k = sceneScale(r);
-  return { v:eclToScene(e0, k), rAU:r, E };
-}
-function eclToScene(e0, k){
-  // eclittica (X, Y, Z=nord) -> scena three.js (destro): +Y scene = +Z eclittica
-  // con segno di Z invertito per conservare l'antiorario reale visto dal nord
-  return new THREE.Vector3(e0.X*k, e0.Z*k, -e0.Y*k);
-}
-function visualRadius(rKm){ return Math.pow(rKm, 0.45) * 0.05 * sizeK; }
-
-/* ---------- Luna: posizione reale (serie complete Meeus cap. 47, da sun.frink) ---------- */
-function moonState(tDays){
-  const T=tDays/36525; // secoli giuliani da J2000
-  const eE=(1.0 - 0.002516*T - 7.4e-06*T*T); // eccentricità media della Terra (Meeus)
-  const Lp=(218.3164477 + 481267.88123421*T - 0.0015786*T*T + 1.0*T*T*T/538841.0 - 1.0*T*T*T*T/65194000.0); // longitudine media della Luna
-  const D =(297.8501921 + 445267.1114034*T - 0.0018819*T*T + 1.0*T*T*T/545868.0 - 1.0*T*T*T*T/113065000.0); // elongazione media (Luna-Sole)
-  const M =(357.5291092 + 35999.0502909*T - 0.0001536*T*T + 1.0*T*T*T/24490000.0); // anomalia media del Sole
-  const Mp=(134.9633964 + 477198.8675055*T + 0.0087414*T*T + 1.0*T*T*T/69699.0 - 1.0*T*T*T*T/14712000.0); // anomalia media della Luna
-  const F =(93.272095 + 483202.0175233*T - 0.0036539*T*T - 1.0*T*T*T/3526000.0 + 1.0*T*T*T*T/863310000.0); // argomento di latitudine
-  const s=x=>Math.sin(x*DEG), c=x=>Math.cos(x*DEG);
-  const A1=(119.75 + 131.849*T); // polinomi (Meeus)
-  const A2=(53.09 + 479264.29*T);
-  const A3=(313.45 + 481266.484*T);
-  const sumL= 6288774.0*s(+1*Mp) + 1274027.0*s(+2*D-1*Mp) + 658314.0*s(+2*D) + 213618.0*s(+2*Mp) + -185116.0*eE*s(+1*M) + -114332.0*s(+2*F)
-    +58793.0*s(+2*D-2*Mp) + 57066.0*eE*s(+2*D-1*M-1*Mp) + 53322.0*s(+2*D+1*Mp) + 45758.0*eE*s(+2*D-1*M) + -40923.0*eE*s(+1*M-1*Mp) + -34720.0*s(+1*D)
-    +-30383.0*eE*s(+1*M+1*Mp) + 15327.0*s(+2*D-2*F) + -12528.0*s(+1*Mp+2*F) + 10980.0*s(+1*Mp-2*F) + 10675.0*s(+4*D-1*Mp) + 10034.0*s(+3*Mp)
-    +8548.0*s(+4*D-2*Mp) + -7888.0*eE*s(+2*D+1*M-1*Mp) + -6766.0*eE*s(+2*D+1*M) + -5163.0*s(+1*D-1*Mp) + 4987.0*eE*s(+1*D+1*M) + 4036.0*eE*s(+2*D-1*M+1*Mp)
-    +3994.0*s(+2*D+2*Mp) + 3861.0*s(+4*D) + 3665.0*s(+2*D-3*Mp) + -2689.0*eE*s(+1*M-2*Mp) + -2602.0*s(+2*D-1*Mp+2*F) + 2390.0*eE*s(+2*D-1*M-2*Mp)
-    +-2348.0*s(+1*D+1*Mp) + 2236.0*eE*eE*s(+2*D-2*M) + -2120.0*eE*s(+1*M+2*Mp) + -2069.0*eE*eE*s(+2*M) + 2048.0*eE*eE*s(+2*D-2*M-1*Mp) + -1773.0*s(+2*D+1*Mp-2*F)
-    +-1595.0*s(+2*D+2*F) + 1215.0*eE*s(+4*D-1*M-1*Mp) + -1110.0*s(+2*Mp+2*F) + -892.0*s(+3*D-1*Mp) + -810.0*eE*s(+2*D+1*M+1*Mp) + 759.0*eE*s(+4*D-1*M-2*Mp)
-    +-713.0*eE*eE*s(+2*M-1*Mp) + -700.0*eE*eE*s(+2*D+2*M-1*Mp) + 691.0*eE*s(+2*D+1*M-2*Mp) + 596.0*eE*s(+2*D-1*M-2*F) + 549.0*s(+4*D+1*Mp) + 537.0*s(+4*Mp)
-    +520.0*eE*s(+4*D-1*M) + -487.0*s(+1*D-2*Mp) + -399.0*eE*s(+2*D+1*M-2*F) + -381.0*s(+2*Mp-2*F) + 351.0*eE*s(+1*D+1*M+1*Mp) + -340.0*s(+3*D-2*Mp)
-    +330.0*s(+4*D-3*Mp) + 327.0*eE*s(+2*D-1*M+2*Mp) + -323.0*eE*eE*s(+2*M+1*Mp) + 299.0*eE*s(+1*D+1*M-1*Mp) + 294.0*s(+2*D+3*Mp) + 3958.0*s(+1*A1)
-    +1962.0*s(+1*Lp-1*F) + 318.0*s(+1*A2);
-  const sumR= -20905355.0*c(+1*Mp) + -3699111.0*c(+2*D-1*Mp) + -2955968.0*c(+2*D) + -569925.0*c(+2*Mp) + 48888.0*eE*c(+1*M) + -3149.0*c(+2*F)
-    +246158.0*c(+2*D-2*Mp) + -152138.0*eE*c(+2*D-1*M-1*Mp) + -170733.0*c(+2*D+1*Mp) + -204586.0*eE*c(+2*D-1*M) + -129620.0*eE*c(+1*M-1*Mp) + 108743.0*c(+1*D)
-    +104755.0*eE*c(+1*M+1*Mp) + 10321.0*c(+2*D-2*F) + 79661.0*c(+1*Mp-2*F) + -34782.0*c(+4*D-1*Mp) + -23210.0*c(+3*Mp) + -21636.0*c(+4*D-2*Mp)
-    +24208.0*eE*c(+2*D+1*M-1*Mp) + 30824.0*eE*c(+2*D+1*M) + -8379.0*c(+1*D-1*Mp) + -16675.0*eE*c(+1*D+1*M) + -12831.0*eE*c(+2*D-1*M+1*Mp) + -10445.0*c(+2*D+2*Mp)
-    +-11650.0*c(+4*D) + 14403.0*c(+2*D-3*Mp) + -7003.0*eE*c(+1*M-2*Mp) + 10056.0*eE*c(+2*D-1*M-2*Mp) + 6322.0*c(+1*D+1*Mp) + -9884.0*eE*eE*c(+2*D-2*M)
-    +5751.0*eE*c(+1*M+2*Mp) + -4950.0*eE*eE*c(+2*D-2*M-1*Mp) + 4130.0*c(+2*D+1*Mp-2*F) + -3958.0*eE*c(+4*D-1*M-1*Mp) + 3258.0*c(+3*D-1*Mp) + 2616.0*eE*c(+2*D+1*M+1*Mp)
-    +-1897.0*eE*c(+4*D-1*M-2*Mp) + -2117.0*eE*eE*c(+2*M-1*Mp) + 2354.0*eE*eE*c(+2*D+2*M-1*Mp) + -1423.0*c(+4*D+1*Mp) + -1117.0*c(+4*Mp) + -1571.0*eE*c(+4*D-1*M)
-    +-1739.0*c(+1*D-2*Mp) + -4421.0*c(+2*Mp-2*F) + 1165.0*eE*eE*c(+2*M+1*Mp) + 8752.0*c(+2*D-1*Mp-2*F);
-  const sumB= 5128122.0*s(+1*F) + 280602.0*s(+1*Mp+1*F) + 277693.0*s(+1*Mp-1*F) + 173237.0*s(+2*D-1*F) + 55413.0*s(+2*D-1*Mp+1*F) + 46271.0*s(+2*D-1*Mp-1*F)
-    +32573.0*s(+2*D+1*F) + 17198.0*s(+2*Mp+1*F) + 9266.0*s(+2*D+1*Mp-1*F) + 8822.0*s(+2*Mp-1*F) + 8216.0*eE*s(+2*D-1*M-1*F) + 4324.0*s(+2*D-2*Mp-1*F)
-    +4200.0*s(+2*D+1*Mp+1*F) + -3359.0*eE*s(+2*D+1*M-1*F) + 2463.0*eE*s(+2*D-1*M-1*Mp+1*F) + 2211.0*eE*s(+2*D-1*M+1*F) + 2065.0*eE*s(+2*D-1*M-1*Mp-1*F) + -1870.0*eE*s(+1*M-1*Mp-1*F)
-    +1828.0*s(+4*D-1*Mp-1*F) + -1794.0*eE*s(+1*M+1*F) + -1749.0*s(+3*F) + -1565.0*eE*s(+1*M-1*Mp+1*F) + -1491.0*s(+1*D+1*F) + -1475.0*eE*s(+1*M+1*Mp+1*F)
-    +-1410.0*eE*s(+1*M+1*Mp-1*F) + -1344.0*eE*s(+1*M-1*F) + -1335.0*s(+1*D-1*F) + 1107.0*s(+3*Mp+1*F) + 1021.0*s(+4*D-1*F) + 833.0*s(+4*D-1*Mp+1*F)
-    +777.0*s(+1*Mp-3*F) + 671.0*s(+4*D-2*Mp+1*F) + 607.0*s(+2*D-3*F) + 596.0*s(+2*D+2*Mp-1*F) + 491.0*eE*s(+2*D-1*M+1*Mp-1*F) + -451.0*s(+2*D-2*Mp+1*F)
-    +439.0*s(+3*Mp-1*F) + 422.0*s(+2*D+2*Mp+1*F) + 421.0*s(+2*D-3*Mp-1*F) + -366.0*eE*s(+2*D+1*M-1*Mp+1*F) + -351.0*eE*s(+2*D+1*M+1*F) + 331.0*s(+4*D+1*F)
-    +315.0*eE*s(+2*D-1*M+1*Mp+1*F) + 302.0*eE*eE*s(+2*D-2*M-1*F) + -283.0*s(+1*Mp+3*F) + -229.0*eE*s(+2*D+1*M+1*Mp-1*F) + 223.0*eE*s(+1*D+1*M-1*F) + 223.0*eE*s(+1*D+1*M+1*F)
-    +-220.0*eE*s(+1*M-2*Mp-1*F) + -220.0*eE*s(+2*D+1*M-1*Mp-1*F) + -185.0*s(+1*D+1*Mp+1*F) + 181.0*eE*s(+2*D-1*M-2*Mp-1*F) + -177.0*eE*s(+1*M+2*Mp+1*F) + 176.0*s(+4*D-2*Mp-1*F)
-    +166.0*eE*s(+4*D-1*M-1*Mp-1*F) + -164.0*s(+1*D+1*Mp-1*F) + 132.0*s(+4*D+1*Mp-1*F) + -119.0*s(+1*D-1*Mp-1*F) + 115.0*eE*s(+4*D-1*M-1*F) + 107.0*eE*eE*s(+2*D-2*M+1*F)
-    +-2235.0*s(+1*Lp) + 382.0*s(+1*A3) + 175.0*s(+1*A1-1*F) + 175.0*s(+1*A1+1*F) + 127.0*s(+1*Lp-1*Mp) + -115.0*s(+1*Lp+1*Mp);
-  const lam=((Lp+sumL/1e6)%360+360)%360; // longitudine eclittica (gradi)
-  const bet=sumB/1e6; // latitudine eclittica (gradi)
-  const distKm=(385000560+sumR)/1000; // distanza geocentrica (km)
-  const lamSun=Lp-D+1.9148*s(M)+0.02*s(2*M); // longitudine del Sole (media + eq. del centro)
-  return { lam, bet, distKm, lamSun };
-}
-
-/* ---------- rilevamento eclissi (geocentrico) ---------- */
-const R_SUN_KM=695700, R_MOON_KM=1737.4, R_EARTH_KM=6371;
-function earthSunKm(tDays){
-  const p=PLANETS.find(q=>q.id==="terra");
-  const n=360/p.T, L=p.L0+n*tDays;
-  const M=((L-(p.Omega+p.omega))%360+360)%360*DEG;
-  const e0=eclipticFromE(p,solveKepler(M,p.e));
-  return Math.hypot(e0.X,e0.Y,e0.Z)*AU_KM;
-}
-function eclipseAt(tDays){
-  const m=moonState(tDays);
-  const dES=earthSunKm(tDays), dEM=m.distKm;
-  const lm=m.lam*DEG, bm=m.bet*DEG, ls=m.lamSun*DEG;
-  const moonV=[Math.cos(bm)*Math.cos(lm), Math.cos(bm)*Math.sin(lm), Math.sin(bm)];
-  const sunV=[Math.cos(ls), Math.sin(ls), 0];
-  const ang=(u,v)=>{
-    const d=u[0]*v[0]+u[1]*v[1]+u[2]*v[2];
-    return Math.acos(Math.min(1,Math.max(-1,d)));
-  };
-  const side=moonV[0]*sunV[0]+moonV[1]*sunV[1]+moonV[2]*sunV[2]; // >0 fase nuova, <0 piena
-  // eclissi lunare: Luna vicino al punto anti-solare
-  const aL=ang(moonV,[-sunV[0],-sunV[1],-sunV[2]]);
-  const off=dEM*Math.sin(aL); // distanza del centro lunare dall'asse del cono d'ombra (km)
-  const rU=R_EARTH_KM - dEM*(R_SUN_KM-R_EARTH_KM)/dES; // raggio ombra alla distanza lunare
-  const rP=R_EARTH_KM + dEM*(R_SUN_KM+R_EARTH_KM)/dES; // raggio penombra
-  let lunar=null;
-  if(side<0){
-    if(off < rU - R_MOON_KM) lunar="totale";
-    else if(off < rU + R_MOON_KM) lunar="parziale";
-    else if(off < rP + R_MOON_KM) lunar="penombrale";
-  }
-  // eclissi solare: Luna tra Terra e Sole.
-  // Test topocentrico-esistenziale: se l'asse Sole–Luna taglia la Terra (off < R_E),
-  // nel punto di taglio i centri sono allineati → totale o annulare (confronto raggi angolari lì).
-  // Parziale solo se non c'è totale/annulare e il cono di penombra lunare tocca la Terra.
-  const aS=ang(moonV,sunV);
-  let solar=null;
-  if(side>0){
-    if(off < R_EARTH_KM){
-      const q=Math.sqrt(Math.max(0,R_EARTH_KM*R_EARTH_KM-off*off));
-      const dP=dEM*Math.cos(aS)-q;   // punto di taglio → Luna (km)
-      const dPS=dES-q;               // punto di taglio → Sole (km, ≈)
-      solar = (R_MOON_KM/dP >= R_SUN_KM/dPS) ? "totale" : "annulare";
-    } else {
-      // cono di penombra lunare (tangenti interne Sole–Luna): raggio R_M alla Luna,
-      // semiangolo (R_S+R_M)/dSM → alla Terra (L=dEM) raggio ≈ R_M + dEM*(R_S+R_M)/dES.
-      // Penombra tocca la sfera terrestre se off < R_E + raggio penombra.
-      const rPm=R_MOON_KM + dEM*(R_SUN_KM+R_MOON_KM)/dES;
-      if(off < R_EARTH_KM + rPm) solar="parziale";
-    }
-  }
-  return { lunar, solar, off, rU, aS };
-}
-
-/* ---------- costruzione scene ---------- */
-function buildStars(){
-  const n=4500, pos=new Float32Array(n*3);
-  for(let i=0;i<n;i++){
-    const r=3800+Math.random()*1500, t=Math.acos(2*Math.random()-1), ph=Math.random()*Math.PI*2;
-    pos[i*3]=r*Math.sin(t)*Math.cos(ph); pos[i*3+1]=r*Math.cos(t); pos[i*3+2]=r*Math.sin(t)*Math.sin(ph);
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos,3));
-  stars=new THREE.Points(g, new THREE.PointsMaterial({color:0xdfe8ff, size:1.5, sizeAttenuation:false}));
-  scene.add(stars);
-}
-function buildSun(){
-  const fb=sunTexture();
-  sun=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),
-    new THREE.MeshBasicMaterial({ map:fb }));
-  sun.userData.fallbackMap=fb;
-  scene.add(sun);
-  const glow=new THREE.Sprite(new THREE.SpriteMaterial({
-    map:glowTexture(), blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:.9
-  }));
-  sun.add(glow); sun.userData.glow=glow;
-  const sunLabel=document.createElement("div");
-  sunLabel.className="plabel"; sunLabel.textContent="Sole"; document.body.appendChild(sunLabel);
-  sun.userData.labelEl=sunLabel;
-  sun.userData.id="sole";
-  const sunHit=new THREE.Mesh(new THREE.SphereGeometry(1,16,10), new THREE.MeshBasicMaterial({visible:false}));
-  sun.add(sunHit);
-  sun.userData.hitProxy=sunHit;
-}
-function planetMeshTextures(p){
-  switch(p.id){
-    case "mercurio": return rockyTexture(["#9a938c","#8d8680"],["#6e675f","#b3aca2","#5d564f"],{});
-    case "venere":  return bandedTexture(["#e8c98a","#d8b56a","#cfa95c","#efe0b0"],{noise:["rgba(255,245,220,.06)"]});
-    case "terra":   return earthTexture();
-    case "marte":   return rockyTexture(["#b3572a","#c96b34"],["#8a3d1e","#d98a54","#7a3418","#e8b48a"],{poles:true});
-    case "giove":   return bandedTexture(["#d8b98a","#c49a62","#a87b4d","#e8d3ae","#b5885a","#8f6a44"],{spot:"#d1603d",noise:["rgba(255,255,255,.05)"]});
-    case "saturno": return bandedTexture(["#e3d3a3","#d4c08a","#cbb076","#efe3bd"],{noise:["rgba(255,255,255,.04)"]});
-    case "uranio":  return bandedTexture(["#9bd4d4","#a8dcdc","#8fc9cc"],{noise:["rgba(255,255,255,.03)"]});
-    case "nettuno": return bandedTexture(["#2e5fd0","#3568d8","#2a55b8","#4a7de0"],{spot:"#1a3a8a",noise:["rgba(255,255,255,.04)"]});
-  }
-}
-function buildPlanets(){
-  PLANETS.forEach(p=>{
-    const pivot=new THREE.Group();
-    const tiltG=new THREE.Group();
-    tiltG.rotation.x = -p.tilt*DEG; // inclina l'asse verso −Y/+Z: polo nord verso λ eclittico 90° (NCP vero)
-    pivot.add(tiltG);
-    const r = visualRadius(p.rKm);
-    const mesh=new THREE.Mesh(
-      new THREE.SphereGeometry(1, 40, 28),
-      new THREE.MeshStandardMaterial({ map:planetMeshTextures(p), roughness:.92, metalness:0 })
-    );
-    mesh.scale.setScalar(r);
-    tiltG.add(mesh);
-    // proxy invisibile per il click
-    const hit=new THREE.Mesh(new THREE.SphereGeometry(1,12,8), new THREE.MeshBasicMaterial({visible:false}));
-    hit.scale.setScalar(Math.max(r*1.9, 4.5));
-    hit.userData.id=p.id;
-    pivot.add(hit);
-    scene.add(pivot);
-    const labelEl=document.createElement("div");
-    labelEl.className="plabel"; labelEl.textContent=p.name;
-    document.body.appendChild(labelEl);
-    const obj={ pivot, tiltG, mesh, hit, data:p, labelEl, r, id:p.id, fallbackMap:mesh.material.map };
-    // nuvole di Terra (layer separato, attivo solo con le texture reali)
-    if(p.id==="terra"){
-      const cl=new THREE.Mesh(new THREE.SphereGeometry(1.02,40,28),
-        new THREE.MeshStandardMaterial({ transparent:true, opacity:.55, depthWrite:false, roughness:1 }));
-      cl.scale.setScalar(r); cl.visible=false;
-      tiltG.add(cl);
-      obj.clouds=cl;
-    }
-    // anelli
-    if(p.id==="saturno" || p.id==="uranio"){
-      const inner=r*1.35, outer=r*(p.id==="saturno"?2.35:1.9);
-      const geo=new THREE.RingGeometry(inner,outer,128);
-      const posA=geo.attributes.position, uv=geo.attributes.uv;
-      for(let i=0;i<posA.count;i++){
-        const rr=Math.hypot(posA.getX(i),posA.getY(i));
-        uv.setXY(i, (rr-inner)/(outer-inner), .5);
+      #infoPanel {
+        left: 0;
+        right: 0;
+        bottom: var(--tb-h, 120px);
+        top: auto;
+        width: auto;
+        max-height: 56vh;
+        border-radius: 14px 14px 0 0;
+        border-bottom: 0;
+        border-left: 0;
+        border-right: 0;
+        display: block;
+        visibility: hidden;
+        transform: translateY(104%);
+        transition: transform .25s ease, visibility 0s .25s;
+        overflow-y: auto;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
       }
-      const rfb = p.id==="saturno" ? ringTexture() : null;
-      const mat=new THREE.MeshBasicMaterial({
-        map: rfb,
-        color: p.id==="saturno"?0xffffff:0x88aacc,
-        transparent:true, side:THREE.DoubleSide, opacity: p.id==="saturno"?0.9:0.35, depthWrite:false
+
+      #infoPanel.open {
+        visibility: visible;
+        transform: none;
+        transition: transform .25s ease
+      }
+
+      #infoClose {
+        font-size: 1.2rem;
+        padding: 3px 10px
+      }
+
+      /* tipografia compatta per schermi piccoli */
+      #infoName {
+        font-size: 1.05rem
+      }
+
+      #infoType {
+        font-size: .72rem;
+        margin-bottom: 8px
+      }
+
+      .kv {
+        font-size: .76rem;
+        padding: 3.5px 0
+      }
+
+      #infoDesc {
+        font-size: .74rem;
+        line-height: 1.45;
+        margin-top: 8px
+      }
+
+      /* stato collassato: barra compatta con nome + X */
+      #infoPanel.collapsed {
+        max-height: none
+      }
+
+      #infoPanel.collapsed #sheetBody {
+        display: none
+      }
+
+      #infoPanel .grabber {
+        position: relative;
+        display: block;
+        width: 96px;
+        height: 26px;
+        margin: 0 auto -6px;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      #infoPanel .grabber::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 34px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, .35);
+      }
+
+      #infoPanel .grabber::after {
+        content: "▾";
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translate(-18px, -10px);
+        font-size: .8rem;
+        color: rgba(255, 255, 255, .55);
+      }
+
+      #infoPanel.collapsed .grabber::after {
+        content: "▴"
+      }
+
+      #infoPanel #followRow {
+        margin-top: 14px;
+        gap: 8px
+      }
+
+      #infoPanel #followRow .btn {
+        flex: 1
+      }
+
+      /* campo data + banner eclissi (mobile) */
+      #dateInput {
+        padding: 7px 8px;
+        font-size: .8rem;
+        min-height: 36px
+      }
+
+      #eclipseBanner {
+        top: 56px;
+        font-size: .72rem;
+        padding: 5px 12px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="scene"></div>
+  <button id="btnSettings" aria-label="Impostazioni">⚙</button>
+  <div id="scrim"></div>
+
+  <!-- chips corpi celesti -->
+  <div id="chips" class="glass"></div>
+
+  <!-- banner eclissi in corso -->
+  <div id="eclipseBanner" role="status"></div>
+
+  <!-- impostazioni -->
+  <div id="settings" class="glass">
+    <span id="settingsClose" aria-label="Chiudi impostazioni">✕</span>
+    <h2>Impostazioni</h2>
+    <div class="row">
+      <div class="lab"><span>Compressione distanza</span><span id="distVal"></span></div>
+      <input id="distSlider" type="range" min="40" max="110" step="1" value="60">
+    </div>
+    <div class="row">
+      <div class="lab"><span>Dimensioni corpi</span><span id="sizeVal"></span></div>
+      <input id="sizeSlider" type="range" min="0.5" max="2.5" step="0.05" value="1">
+    </div>
+    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="chkOrbits" checked> Ellissi orbitali</label>
+    <label class="chk"><input type="checkbox" id="chkTexReal" checked> Texture reali (richiede Internet)</label>
+    <label class="chk"><input type="checkbox" id="chkLabels" checked> Etichette</label>
+    <label class="chk"><input type="checkbox" id="chkStars" checked> Stelle di sfondo</label>
+    <div class="sep"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn tiny" id="btnTop">Vista dall'alto</button>
+      <button class="btn tiny" id="btnPlane">Vista dal piano</button>
+      <button class="btn tiny" id="btnResetCam">↺ Camera</button>
+      <button class="btn tiny" id="btnResetSet">↺ Reset</button>
+    </div>
+    <div class="sep"></div>
+    <h3 class="secTitle">Prossima eclissi</h3>
+    <div id="eclNext">—</div>
+    <button class="btn tiny" id="btnEclGo">🌘 Vai all'eclissi</button>
+  </div>
+
+  <!-- pannello info -->
+  <div id="infoPanel" class="glass">
+    <div class="grabber" id="infoGrabber" role="button" aria-label="Comprimi/espandi pannello" title="Comprimi/espandi">
+    </div>
+    <span id="infoClose">✕</span>
+    <div id="infoName">—</div>
+    <div id="sheetBody">
+      <div id="infoType">—</div>
+      <div id="infoKV"></div>
+      <div id="infoDesc"></div>
+      <div id="followRow">
+        <button class="btn" id="btnFocus">🔭 Avvicina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- barra temporale -->
+  <div id="timebar" class="glass">
+    <button id="tbToggle" aria-expanded="true" aria-label="Mostra o nascondi i controlli del tempo">
+      <span class="tb-grip"></span><span class="tb-chev">▾</span>
+    </button>
+    <div id="dateRow">
+      <button class="btn primary" id="btnPlay">⏸ Pausa</button>
+      <div id="dateDisplay"><span id="dateMain">—</span><span id="dateDelta" class="d2"></span></div>
+      <div id="speedDisplay">—</div>
+      <div id="stepBtns">
+        <button class="btn tiny" data-step="-1">−1g</button>
+        <button class="btn tiny" data-step="-30.44">−1m</button>
+        <button class="btn tiny" data-step="30.44">+1m</button>
+        <button class="btn tiny" data-step="1">+1g</button>
+        <button class="btn tiny" id="btnToday">Oggi</button>
+        <input type="datetime-local" id="dateInput" aria-label="Imposta data e ora">
+      </div>
+    </div>
+    <div id="speedRow">
+      <label>Velocità</label>
+      <input id="speedSlider" type="range" min="0" max="100" step="0.5" value="58">
+    </div>
+    <div id="presets"></div>
+  </div>
+
+  <div id="hint">trascina per ruotare · rotella per zoom · clic su un pianeta per i dettagli</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    "use strict";
+    /* =========================================================
+       DATI ORBITALI (J2000) — elementi kepleriani reali
+       a: semiasse (AU)  e: eccentricità  i: inclinazione
+       Omega: nodo ascendente  omega: longitudine del perielio
+       L0: longitudine media a J2000  T: periodo (giorni)
+       ========================================================= */
+    const AU_KM = 1.495978707e8, GM_SUN = 1.32712440018e11; // km^3/s^2
+    const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+    const DEG = Math.PI / 180;
+
+    const PLANETS = [
+      {
+        id: "mercurio", name: "Mercurio", a: 0.38710, e: 0.20563, i: 7.005, Omega: 48.331, omega: 29.124, L0: 252.251, T: 87.969,
+        rKm: 2439.7, rotD: 58.646, tilt: 0.03, type: "Pianeta roccioso",
+        fact: {d: "4 879 km", m: "3,30 × 10²³ kg", per: "88 giorni", day: "58,6 giorni", tilt: "0,03°", moons: "0"},
+        desc: "Il pianeta più piccolo e più vicino al Sole. Senza atmosfera significativa, la sua superficie oscilla da −173 °C a +427 °C, ed è coperta di crateri come la Luna."
+      },
+      {
+        id: "venere", name: "Venere", a: 0.72333, e: 0.00677, i: 3.395, Omega: 76.680, omega: 54.884, L0: 181.980, T: 224.701,
+        rKm: 6051.8, rotD: -243.025, tilt: 177.4, type: "Pianeta roccioso",
+        fact: {d: "12 104 km", m: "4,87 × 10²⁴ kg", per: "225 giorni", day: "243 g (retrogrado)", tilt: "177,4°", moons: "0"},
+        desc: "Il pianeta più caldo (≈465 °C) per effetto serra dell'atmosfera di CO₂. Ruota all'indietro e così lentamente che a completare una rotazione impiega 243 giorni: più del suo anno."
+      },
+      {
+        id: "terra", name: "Terra", a: 1.00000, e: 0.01671, i: 0.0, Omega: -11.26, omega: 114.21, L0: 100.464, T: 365.256,
+        rKm: 6371.0, rotD: 0.99727, tilt: 23.44, type: "Pianeta roccioso",
+        fact: {d: "12 756 km", m: "5,97 × 10²⁴ kg", per: "365,25 giorni", day: "23,9 h", tilt: "23,4°", moons: "1"},
+        desc: "Il nostro pianeta: l'unico luogo conosciuto con la vita. 71% della superficie è oceanico e il campo magnetico ci protegge dai raggi cosmici."
+      },
+      {
+        id: "marte", name: "Marte", a: 1.52368, e: 0.09340, i: 1.850, Omega: 49.579, omega: 286.502, L0: 355.453, T: 686.980,
+        rKm: 3389.5, rotD: 1.02595, tilt: 25.19, type: "Pianeta roccioso",
+        fact: {d: "6 792 km", m: "6,42 × 10²³ kg", per: "687 giorni", day: "24,6 h", tilt: "25,2°", moons: "2"},
+        desc: "Il Pianeta Rosso, ricoperto di ossido di ferro. Ospita il Monte Olimpo, il vulcano più alto del Sistema Solare (21,9 km), e il Valles Marineris."
+      },
+      {
+        id: "giove", name: "Giove", a: 5.20260, e: 0.04849, i: 1.303, Omega: 100.474, omega: 274.255, L0: 34.396, T: 4332.589,
+        rKm: 69911, rotD: 0.41354, tilt: 3.13, type: "Gigante gassoso",
+        fact: {d: "142 984 km", m: "1,90 × 10²⁷ kg", per: "11,86 anni", day: "9,9 h", tilt: "3,1°", moons: "115"},
+        desc: "Il gigante del Sistema Solare: più massivo di tutti gli altri pianeti messi insieme. La Grande Macchia Rossa è una tempesta grande quasi quanto la Terra."
+      },
+      {
+        id: "saturno", name: "Saturno", a: 9.53707, e: 0.05551, i: 2.489, Omega: 113.666, omega: 339.392, L0: 49.954, T: 10759.22,
+        rKm: 58232, rotD: 0.44401, tilt: 26.73, type: "Gigante gassoso",
+        fact: {d: "120 536 km", m: "5,68 × 10²⁶ kg", per: "29,45 anni", day: "10,7 h", tilt: "26,7°", moons: "293"},
+        desc: "Famoso per l'anello di ghiaccio e roccia, largo fino a 280 000 km ma spesso meno di 1 km. È il pianeta meno denso: galleggerebbe in un oceano sufficientemente grande."
+      },
+      {
+        id: "uranio", name: "Urano", a: 19.2184, e: 0.04630, i: 0.773, Omega: 74.017, omega: 96.661, L0: 314.424, T: 30688.5,
+        rKm: 25362, rotD: -0.71833, tilt: 97.77, type: "Gigante di ghiaccio",
+        fact: {d: "51 118 km", m: "8,68 × 10²⁵ kg", per: "84,0 anni", day: "17,2 h (retrogrado)", tilt: "97,8°", moons: "29"},
+        desc: "Un gigante di ghiaccio con l'asse quasi sdraiato: forse a causa di un antico impatto. Ruota 'sul fianco' e ogni polo riceve 42 anni di luce e 42 di buio."
+      },
+      {
+        id: "nettuno", name: "Nettuno", a: 30.1104, e: 0.01023, i: 1.770, Omega: 131.784, omega: 273.187, L0: 304.349, T: 60182.0,
+        rKm: 24622, rotD: 0.67125, tilt: 28.32, type: "Gigante di ghiaccio",
+        fact: {d: "49 528 km", m: "1,02 × 10²⁶ kg", per: "164,8 anni", day: "16,1 h", tilt: "28,3°", moons: "16"},
+        desc: "Il pianeta più esterno, con i venti più veloci del Sistema Solare (≈2 100 km/h). È stato scoperto 'sulla carta' nel 1846 grazie alla sua influenza gravitazionale."
+      },
+    ];
+    const SUN = {
+      name: "Sole", rKm: 695700,
+      fact: {d: "1 392 700 km", m: "1,99 × 10³⁰ kg", per: "—", day: "25–35 giorni (rotazione)", tilt: "7,25°", moons: "—"},
+      desc: "La nostra stella, una nana gialla di 4,6 miliardi di anni. Contiene il 99,86% della massa del Sistema Solare e la sua luce impiega 8 minuti e 20 secondi a raggiungerci."
+    };
+    const MOON = {
+      name: "Luna", rKm: 1737.4, rotD: 27.322, T: 27.322,
+      fact: {d: "3 475 km", m: "7,35 × 10²² kg", per: "27,3 giorni (Terra)", day: "27,3 g (sincrona)", tilt: "6,7°", moons: "—"},
+      desc: "Il satellite naturale della Terra, a circa 384 400 km. È in rotazione sincrona, quindi mostra sempre la stessa faccia, e si allontana di 3,8 cm ogni anno."
+    };
+
+    /* ---------- stato ---------- */
+    let simDays = (Date.now() - J2000_MS) / 86400000;   // giorni dal J2000
+    let playing = true;
+    let speed = Math.pow(10, 58 / 100 * 6.5 - 3.5);          // giorni simulati / secondo reale (coerente con lo slider iniziale a 58)
+    let distK = 60;                                       // compressione distanza
+    let sizeK = 1;                                        // scala dimensioni
+    const COMPRESS = 0.72;
+    let followId = null;
+    let useRealTextures = true;   // texture reali (web) on/off
+
+    /* ---------- three ---------- */
+    const sceneEl = document.getElementById("scene");
+    let renderer, scene, camera, sun, stars;
+    const planetObjs = {};        // id -> {pivot, mesh, tiltG, hit, data, labelEl}
+    let moonObj = null;
+
+    try {
+      renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: "high-performance"});
+    } catch (e) {
+      sceneEl.innerHTML = '<p style="color:#fff;padding:40px;font-family:sans-serif">WebGL non disponibile su questo dispositivo/browser.</p>';
+      throw e;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;   // gamma corretta per le texture reali
+    sceneEl.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 20000);
+
+    scene.add(new THREE.AmbientLight(0x8899bb, 0.30));
+    const sunLight = new THREE.PointLight(0xfff4e0, 1.7, 0, 0);
+    scene.add(sunLight);
+
+    /* ---------- texture procedurali ---------- */
+    function makeCanvas(w, h) {const c = document.createElement("canvas"); c.width = w; c.height = h; return c;}
+    function tex(c) {const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.encoding = THREE.sRGBEncoding; return t;}
+    function noiseBlobs(ctx, w, h, n, rMin, rMax, colors, alpha) {
+      for (let i = 0; i < n; i++) {
+        const r = rMin + Math.random() * (rMax - rMin);
+        const x = Math.random() * w, y = Math.random() * h;
+        const g2 = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const col = colors[(Math.random() * colors.length) | 0];
+        g2.addColorStop(0, col); g2.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = alpha; ctx.fillStyle = g2;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    function bandedTexture(palette, opts = {}) {
+      const c = makeCanvas(512, 256), ctx = c.getContext("2d");
+      ctx.fillStyle = palette[0]; ctx.fillRect(0, 0, 512, 256);
+      ctx.filter = "blur(5px)";
+      let y = 0;
+      while (y < 256) {
+        const h = 6 + Math.random() * 26;
+        const col = palette[(Math.random() * palette.length) | 0];
+        ctx.globalAlpha = 0.55 + Math.random() * 0.45;
+        ctx.fillStyle = col;
+        ctx.fillRect(-8, y, 528, h);
+        y += h;
+      }
+      ctx.filter = "none"; ctx.globalAlpha = 1;
+      if (opts.spot) { // grande macchia (Giove/Nettuno)
+        ctx.globalAlpha = 0.75; ctx.fillStyle = opts.spot;
+        ctx.beginPath(); ctx.ellipse(140, 172, 34, 14, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      noiseBlobs(ctx, 512, 256, 60, 4, 14, opts.noise || ["rgba(255,255,255,.05)"], 0.5);
+      return tex(c);
+    }
+    function rockyTexture(base, colors, opts = {}) {
+      const c = makeCanvas(512, 256), ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, base[0]); g.addColorStop(.5, base[1]); g.addColorStop(1, base[0]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+      noiseBlobs(ctx, 512, 256, 220, 3, 16, colors, 0.35);
+      if (opts.poles) {ctx.globalAlpha = .85; ctx.fillStyle = "#f4f8ff"; ctx.fillRect(0, 0, 512, 14); ctx.fillRect(0, 242, 512, 14); ctx.globalAlpha = 1;}
+      return tex(c);
+    }
+    function earthTexture() {
+      const c = makeCanvas(512, 256), ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, "#0d2e63"); g.addColorStop(.5, "#155aa8"); g.addColorStop(1, "#0d2e63");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+      // continenti: blob verdi/marroni
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * 512, y = 40 + Math.random() * 176;
+        const g2 = ctx.createRadialGradient(x, y, 0, x, y, 10 + Math.random() * 34);
+        const col = Math.random() < .6 ? "#2e7d32" : "#6d8f4e";
+        g2.addColorStop(0, col); g2.addColorStop(.75, col + "aa"); g2.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g2; ctx.beginPath();
+        ctx.ellipse(x, y, 12 + Math.random() * 30, 8 + Math.random() * 22, Math.random() * 3, 0, 7); ctx.fill();
+      }
+      // calotte polari
+      ctx.globalAlpha = .9; ctx.fillStyle = "#eef6ff";
+      ctx.fillRect(0, 0, 512, 16); ctx.fillRect(0, 240, 512, 16);
+      // nuvole
+      ctx.globalAlpha = .5;
+      noiseBlobs(ctx, 512, 256, 60, 4, 18, ["#ffffff"], 0.35);
+      ctx.globalAlpha = 1;
+      return tex(c);
+    }
+    function sunTexture() {
+      const c = makeCanvas(512, 256), ctx = c.getContext("2d");
+      ctx.fillStyle = "#ff9500"; ctx.fillRect(0, 0, 512, 256);
+      noiseBlobs(ctx, 512, 256, 90, 6, 26, ["#ffd54a", "#ffb300", "#ff6d00", "#fff176"], 0.55);
+      return tex(c);
+    }
+    function ringTexture() {
+      const c = makeCanvas(256, 8), ctx = c.getContext("2d");
+      for (let x = 0; x < 256; x++) {
+        const t = x / 256;
+        let a = t < .08 ? 0 : 0.15 + 0.75 * Math.abs(Math.sin(t * 47) + Math.sin(t * 93) * .5);
+        if (t > .42 && t < .5) a *= 0.15;               // divisione di Cassini
+        if (t > .9) a *= (1 - t) / 0.1 * 0.3;
+        const l = 190 + Math.random() * 40;
+        ctx.fillStyle = `rgba(${l},${l - 14},${l - 44},${a})`;
+        ctx.fillRect(x, 0, 1, 8);
+      }
+      return tex(c);
+    }
+    /* ---------- texture reali (fotografiche) ---------- */
+    const TEX_BASE = "https://raw.githubusercontent.com/pyvista/data/master/Data/solar_textures/";
+    const TEX_URLS = {
+      sole: TEX_BASE + "sun.jpg",
+      mercurio: TEX_BASE + "mercury.jpg",
+      venere: TEX_BASE + "venus_atmosphere.jpg",
+      terra: "https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/planets/earth_day_4096.jpg",
+      marte: TEX_BASE + "mars.jpg",
+      giove: TEX_BASE + "jupiter.jpg",
+      saturno: TEX_BASE + "saturn.jpg",
+      uranio: TEX_BASE + "uranus.jpg",
+      nettuno: TEX_BASE + "neptune.jpg",
+      luna: TEX_BASE + "moon.jpg",
+      anelli: TEX_BASE + "saturn_ring_alpha.png"
+    };
+    const texLoader = new THREE.TextureLoader(); texLoader.setCrossOrigin("anonymous");
+    const texCache = {}; // id -> {tex, status:"ok"|"err"}
+    function prepTex(t, encoding) {
+      t.anisotropy = 8;
+      if (encoding) t.encoding = encoding;
+      t.wrapS = THREE.RepeatWrapping;
+      t.needsUpdate = true;
+      return t;
+    }
+    function applyTextureMaps() {
+      if (!moonObj) return;
+      // pianeti
+      PLANETS.forEach(p => {
+        const o = planetObjs[p.id]; if (!o) return;
+        const ent = texCache[p.id];
+        const want = (useRealTextures && ent && ent.status === "ok") ? ent.tex : null;
+        o.mesh.material.map = want || o.fallbackMap;
+        o.mesh.material.needsUpdate = true;
+        if (o.id === "terra" && o.clouds) {
+          const ce = texCache["terra_nuvole"];
+          const cw = (useRealTextures && ce && ce.status === "ok") ? ce.tex : null;
+          o.clouds.visible = !!cw;
+          if (cw) o.clouds.material.map = cw;
+        }
       });
-      const ring=new THREE.Mesh(geo,mat);
-      ring.rotation.x=Math.PI/2;
-      tiltG.add(ring);
-      if(p.id==="saturno"){ obj.ringMat=mat; obj.fallbackRingMap=rfb; }
+      // Sole
+      const se = texCache.sole;
+      sun.material.map = (useRealTextures && se && se.status === "ok") ? se.tex : sun.userData.fallbackMap;
+      sun.material.needsUpdate = true;
+      // Luna
+      const le = texCache.luna;
+      moonObj.mesh.material.map = (useRealTextures && le && le.status === "ok") ? le.tex : moonObj.mesh.userData.fallbackMap;
+      moonObj.mesh.material.needsUpdate = true;
+      // anelli di Saturno
+      const an = texCache.anelli;
+      const so = planetObjs.saturno;
+      if (so && so.ringMat) {
+        so.ringMat.map = (useRealTextures && an && an.status === "ok") ? an.tex : so.fallbackRingMap;
+        so.ringMat.needsUpdate = true;
+      }
     }
-    planetObjs[p.id]=obj;
-  });
-  // Luna
-  const moonMesh=new THREE.Mesh(
-    new THREE.SphereGeometry(1,24,16),
-    new THREE.MeshStandardMaterial({
-      map: rockyTexture(["#b8b8b2","#a8a8a2"],["#7d7d78","#d0d0c8"],{}), roughness:1
-    })
-  );
-  moonMesh.userData.fallbackMap=moonMesh.material.map;
-  moonMesh.scale.setScalar(visualRadius(MOON.rKm)*0.9);
-  scene.add(moonMesh);
-  const moonLabel=document.createElement("div");
-  moonLabel.className="plabel"; moonLabel.textContent="Luna";
-  moonLabel.style.fontSize="9px"; document.body.appendChild(moonLabel);
-  moonObj={ mesh:moonMesh, labelEl:moonLabel };
-  // hit proxy cliccabile per la Luna
-  const moonHit=new THREE.Mesh(new THREE.SphereGeometry(1,8,6), new THREE.MeshBasicMaterial({visible:false}));
-  moonHit.scale.setScalar(2.6); moonHit.userData.id="luna";
-  scene.add(moonHit);
-  moonObj.hit=moonHit;
-}
-let orbitLines=[];
-function buildOrbits(){
-  orbitLines.forEach(l=>{ scene.remove(l); l.geometry.dispose(); });
-  orbitLines=[];
-  PLANETS.forEach(p=>{
-    const pts=[];
-    for(let j=0;j<240;j++){
-      const E=j/240*Math.PI*2;
-      const e0=eclipticFromE(p,E);
-      const r=Math.hypot(e0.X,e0.Y,e0.Z);
-      pts.push(eclToScene(e0, sceneScale(r)));
+    function loadRealTextures() {
+      if (!useRealTextures) return;
+      PLANETS.forEach(p => {if (!texCache[p.id]) loadTexMap(p.id, TEX_URLS[p.id], THREE.sRGBEncoding);});
+      if (!texCache.terra_nuvole) loadTexMap("terra_nuvole", "https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/planets/earth_clouds_1024.png", THREE.sRGBEncoding);
+      if (!texCache.sole) loadTexMap("sole", TEX_URLS.sole, THREE.sRGBEncoding);
+      if (!texCache.luna) loadTexMap("luna", TEX_URLS.luna, THREE.sRGBEncoding);
+      if (!texCache.anelli) loadTexMap("anelli", TEX_URLS.anelli);
     }
-    const g=new THREE.BufferGeometry().setFromPoints(pts);
-    const line=new THREE.Line(g, new THREE.LineBasicMaterial({color:0x57a5ff, transparent:true, opacity:.22}));
-    scene.add(line);
-    orbitLines.push(line);
-  });
-}
-function updateSizes(){
-  PLANETS.forEach(p=>{
-    const o=planetObjs[p.id];
-    o.r=visualRadius(p.rKm);
-    o.mesh.scale.setScalar(o.r);
-    o.hit.scale.setScalar(Math.max(o.r*1.9,4.5));
-    if(o.clouds) o.clouds.scale.setScalar(o.r*1.02);
-  });
-  const sr=Math.max(9.9*sizeK, 6);
-  sun.scale.setScalar(sr);
-  sun.userData.visR=sr; // raggio visivo reale (per l'offset dell'etichetta)
-  sun.userData.glow.scale.setScalar(5.2);
-  if(moonObj) moonObj.mesh.scale.setScalar(visualRadius(MOON.rKm)*0.9);
-  buildOrbits();
-}
-buildStars(); buildSun(); buildPlanets(); updateSizes(); loadRealTextures();
+    function loadTexMap(id, url, encoding) {
+      const entry = {tex: null, status: "pending"};
+      texCache[id] = entry;
+      texLoader.load(url, t => {
+        entry.tex = t; entry.status = "ok";
+        prepTex(t, encoding);
+        applyTextureMaps();
+      }, undefined, () => {entry.status = "err"; applyTextureMaps();});
+    }
 
-/* ---------- camera: controlli orbitali personalizzati ---------- */
-const cam={ theta:0.9, phi:1.05, radius:270, target:new THREE.Vector3() };
-function camRadiusMin(){ return followId && planetObjs[followId] ? planetObjs[followId].r*3.5 : 8; }
-const _camUp=new THREE.Vector3(), _camAlt=new THREE.Vector3();
-const isMobileSheet=()=>matchMedia("(max-width:760px)").matches;
-let sheetFrac=0; // quota di altezza schermo occupata dal pannello (mobile)
-function updateSheetFrac(){ sheetFrac = isMobileSheet() ? Math.min(1, infoPanel.getBoundingClientRect().height/innerHeight) : 0; }
-function applyCamera(){
-  const t=cam.target;
-  const sp=Math.sin(cam.phi);
-  camera.position.set(
-    t.x + cam.radius*sp*Math.cos(cam.theta),
-    t.y + cam.radius*Math.cos(cam.phi),
-    t.z + cam.radius*sp*Math.sin(cam.theta)
-  );
-  camera.lookAt(t);
-  // mobile: il pannello info è un bottom-sheet che copre il basso del
-  // schermo -> sposta l'inquadratura in modo che il corpo segua visto nella
-  // parte superiore, sopra il pannello
-  if(infoPanel && infoPanel.classList.contains("open") && isMobileSheet()){
-    _camUp.set(0,1,0).applyQuaternion(camera.quaternion);
-    // sposta il look-at verso il basso: il corpo resta a circa il 70% della
-    // zona libera (un po' sotto il centro, non in cima)
-    const halfH=cam.radius*Math.tan(camera.fov*Math.PI/360);
-    // la zona libera esclude anche la barra temporale (retrattile o espansa)
-    const tbFrac=timebarEl.getBoundingClientRect().height/innerHeight;
-    const f=(1-sheetFrac-tbFrac)*0.60;
-    const d=(0.5-f)*2*halfH;
-    _camAlt.set(t.x-_camUp.x*d, t.y-_camUp.y*d, t.z-_camUp.z*d);
-    camera.lookAt(_camAlt);
-  }
-  // sincronizza le matrici della camera PRIMA della proiezione delle etichette:
-  // renderer.render() (chiamato più avanti nel frame) le aggiornerebbe troppo
-  // tardi, facendo apparire le etichette con la camera del frame precedente
-  camera.updateMatrixWorld(true);
-  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-}
-const pointers=new Map();
-let downPos=null, pinchDist=0;
-renderer.domElement.addEventListener("pointerdown",e=>{
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  downPos={x:e.clientX,y:e.clientY};
-  renderer.domElement.setPointerCapture(e.pointerId);
-});
-renderer.domElement.addEventListener("pointermove",e=>{
-  if(!pointers.has(e.pointerId)) return;
-  const prev=pointers.get(e.pointerId);
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size===2){
-    const [a,b]=[...pointers.values()];
-    const d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(pinchDist>0) cam.radius=Math.max(camRadiusMin(), cam.radius*pinchDist/Math.max(d,1));
-    pinchDist=d; return;
-  }
-  if(pointers.size===1){
-    cam.theta -= (e.clientX-prev.x)*0.005;
-    cam.phi   = Math.min(Math.PI-0.05, Math.max(0.05, cam.phi-(e.clientY-prev.y)*0.005));
-  }
-});
-renderer.domElement.addEventListener("pointerup",e=>{
-  pointers.delete(e.pointerId); pinchDist=0;
-  const moved=downPos && Math.hypot(e.clientX-downPos.x, e.clientY-downPos.y)>5;
-  downPos=null;
-  if(!moved) pick(e);
-});
-renderer.domElement.addEventListener("pointercancel",e=>{ pointers.delete(e.pointerId); pinchDist=0; });
-renderer.domElement.addEventListener("wheel",e=>{
-  e.preventDefault();
-  cam.radius=Math.max(camRadiusMin(), cam.radius*Math.pow(1.0012, e.deltaY));
-},{passive:false});
+    function glowTexture() {
+      const c = makeCanvas(256, 256), ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      g.addColorStop(0, "rgba(255,230,180,.95)");
+      g.addColorStop(.25, "rgba(255,190,90,.55)");
+      g.addColorStop(.55, "rgba(255,140,40,.14)");
+      g.addColorStop(1, "rgba(255,120,20,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+      return tex(c);
+    }
 
-/* ---------- picking ---------- */
-const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
-function pick(e){
-  mouse.x=(e.clientX/innerWidth)*2-1;
-  mouse.y=-(e.clientY/innerHeight)*2+1;
-  ray.setFromCamera(mouse,camera);
-  const hits=[];
-  PLANETS.forEach(p=>{ if(planetObjs[p.id]) hits.push(planetObjs[p.id].hit); });
-  hits.push(moonObj.hit, sun.userData.hitProxy);
-  const inter=ray.intersectObjects(hits,false);
-  if(inter.length){
-    const id=inter[0].object.userData.id || "sole";
-    selectBody(id);
-  }
-}
+    /* ---------- fisica: posizione kepleriana ---------- */
+    function solveKepler(M, e) {
+      let E = e < 0.8 ? M : Math.PI;
+      for (let i = 0; i < 12; i++) {
+        const f = E - e * Math.sin(E) - M;
+        E -= f / (1 - e * Math.cos(E));
+        if (Math.abs(f) < 1e-9) break;
+      }
+      return E;
+    }
+    function eclipticFromE(p, E) {
+      // coordinate nel piano orbitale (AU)
+      const xo = p.a * (Math.cos(E) - p.e);
+      const yo = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E);
+      const w = p.omega * DEG, i = p.i * DEG, O = p.Omega * DEG;
+      const x1 = Math.cos(w) * xo - Math.sin(w) * yo;
+      const y1 = Math.sin(w) * xo + Math.cos(w) * yo;
+      const x2 = x1, y2 = Math.cos(i) * y1, z2 = Math.sin(i) * y1;
+      return {
+        X: Math.cos(O) * x2 - Math.sin(O) * y2,
+        Y: Math.sin(O) * x2 + Math.cos(O) * y2,
+        Z: z2
+      };
+    }
+    function sceneScale(rAU) {return distK * Math.pow(rAU, COMPRESS) / rAU;}
+    function planetScenePos(p, tDays) {
+      const n = 360 / p.T; // gradi/giorno
+      const L = p.L0 + n * tDays;
+      const M = ((L - (p.Omega + p.omega)) % 360 + 360) % 360 * DEG;
+      const E = solveKepler(M, p.e);
+      const e0 = eclipticFromE(p, E);
+      const r = Math.hypot(e0.X, e0.Y, e0.Z);
+      const k = sceneScale(r);
+      return {v: eclToScene(e0, k), rAU: r, E};
+    }
+    function eclToScene(e0, k) {
+      // eclittica (X, Y, Z=nord) -> scena three.js (destro): +Y scene = +Z eclittica
+      // con segno di Z invertito per conservare l'antiorario reale visto dal nord
+      return new THREE.Vector3(e0.X * k, e0.Z * k, -e0.Y * k);
+    }
+    function visualRadius(rKm) {return Math.pow(rKm, 0.45) * 0.05 * sizeK;}
 
-/* ---------- pannello info ---------- */
-const infoPanel=document.getElementById("infoPanel");
-const infoKV=document.getElementById("infoKV");
+    /* ---------- Luna: posizione reale (serie complete Meeus cap. 47, da sun.frink) ---------- */
+    function moonState(tDays) {
+      const T = tDays / 36525; // secoli giuliani da J2000
+      const eE = (1.0 - 0.002516 * T - 7.4e-06 * T * T); // eccentricità media della Terra (Meeus)
+      const Lp = (218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + 1.0 * T * T * T / 538841.0 - 1.0 * T * T * T * T / 65194000.0); // longitudine media della Luna
+      const D = (297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + 1.0 * T * T * T / 545868.0 - 1.0 * T * T * T * T / 113065000.0); // elongazione media (Luna-Sole)
+      const M = (357.5291092 + 35999.0502909 * T - 0.0001536 * T * T + 1.0 * T * T * T / 24490000.0); // anomalia media del Sole
+      const Mp = (134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + 1.0 * T * T * T / 69699.0 - 1.0 * T * T * T * T / 14712000.0); // anomalia media della Luna
+      const F = (93.272095 + 483202.0175233 * T - 0.0036539 * T * T - 1.0 * T * T * T / 3526000.0 + 1.0 * T * T * T * T / 863310000.0); // argomento di latitudine
+      const s = x => Math.sin(x * DEG), c = x => Math.cos(x * DEG);
+      const A1 = (119.75 + 131.849 * T); // polinomi (Meeus)
+      const A2 = (53.09 + 479264.29 * T);
+      const A3 = (313.45 + 481266.484 * T);
+      const sumL = 6288774.0 * s(+1 * Mp) + 1274027.0 * s(+2 * D - 1 * Mp) + 658314.0 * s(+2 * D) + 213618.0 * s(+2 * Mp) + -185116.0 * eE * s(+1 * M) + -114332.0 * s(+2 * F)
+        + 58793.0 * s(+2 * D - 2 * Mp) + 57066.0 * eE * s(+2 * D - 1 * M - 1 * Mp) + 53322.0 * s(+2 * D + 1 * Mp) + 45758.0 * eE * s(+2 * D - 1 * M) + -40923.0 * eE * s(+1 * M - 1 * Mp) + -34720.0 * s(+1 * D)
+        + -30383.0 * eE * s(+1 * M + 1 * Mp) + 15327.0 * s(+2 * D - 2 * F) + -12528.0 * s(+1 * Mp + 2 * F) + 10980.0 * s(+1 * Mp - 2 * F) + 10675.0 * s(+4 * D - 1 * Mp) + 10034.0 * s(+3 * Mp)
+        + 8548.0 * s(+4 * D - 2 * Mp) + -7888.0 * eE * s(+2 * D + 1 * M - 1 * Mp) + -6766.0 * eE * s(+2 * D + 1 * M) + -5163.0 * s(+1 * D - 1 * Mp) + 4987.0 * eE * s(+1 * D + 1 * M) + 4036.0 * eE * s(+2 * D - 1 * M + 1 * Mp)
+        + 3994.0 * s(+2 * D + 2 * Mp) + 3861.0 * s(+4 * D) + 3665.0 * s(+2 * D - 3 * Mp) + -2689.0 * eE * s(+1 * M - 2 * Mp) + -2602.0 * s(+2 * D - 1 * Mp + 2 * F) + 2390.0 * eE * s(+2 * D - 1 * M - 2 * Mp)
+        + -2348.0 * s(+1 * D + 1 * Mp) + 2236.0 * eE * eE * s(+2 * D - 2 * M) + -2120.0 * eE * s(+1 * M + 2 * Mp) + -2069.0 * eE * eE * s(+2 * M) + 2048.0 * eE * eE * s(+2 * D - 2 * M - 1 * Mp) + -1773.0 * s(+2 * D + 1 * Mp - 2 * F)
+        + -1595.0 * s(+2 * D + 2 * F) + 1215.0 * eE * s(+4 * D - 1 * M - 1 * Mp) + -1110.0 * s(+2 * Mp + 2 * F) + -892.0 * s(+3 * D - 1 * Mp) + -810.0 * eE * s(+2 * D + 1 * M + 1 * Mp) + 759.0 * eE * s(+4 * D - 1 * M - 2 * Mp)
+        + -713.0 * eE * eE * s(+2 * M - 1 * Mp) + -700.0 * eE * eE * s(+2 * D + 2 * M - 1 * Mp) + 691.0 * eE * s(+2 * D + 1 * M - 2 * Mp) + 596.0 * eE * s(+2 * D - 1 * M - 2 * F) + 549.0 * s(+4 * D + 1 * Mp) + 537.0 * s(+4 * Mp)
+        + 520.0 * eE * s(+4 * D - 1 * M) + -487.0 * s(+1 * D - 2 * Mp) + -399.0 * eE * s(+2 * D + 1 * M - 2 * F) + -381.0 * s(+2 * Mp - 2 * F) + 351.0 * eE * s(+1 * D + 1 * M + 1 * Mp) + -340.0 * s(+3 * D - 2 * Mp)
+        + 330.0 * s(+4 * D - 3 * Mp) + 327.0 * eE * s(+2 * D - 1 * M + 2 * Mp) + -323.0 * eE * eE * s(+2 * M + 1 * Mp) + 299.0 * eE * s(+1 * D + 1 * M - 1 * Mp) + 294.0 * s(+2 * D + 3 * Mp) + 3958.0 * s(+1 * A1)
+        + 1962.0 * s(+1 * Lp - 1 * F) + 318.0 * s(+1 * A2);
+      const sumR = -20905355.0 * c(+1 * Mp) + -3699111.0 * c(+2 * D - 1 * Mp) + -2955968.0 * c(+2 * D) + -569925.0 * c(+2 * Mp) + 48888.0 * eE * c(+1 * M) + -3149.0 * c(+2 * F)
+        + 246158.0 * c(+2 * D - 2 * Mp) + -152138.0 * eE * c(+2 * D - 1 * M - 1 * Mp) + -170733.0 * c(+2 * D + 1 * Mp) + -204586.0 * eE * c(+2 * D - 1 * M) + -129620.0 * eE * c(+1 * M - 1 * Mp) + 108743.0 * c(+1 * D)
+        + 104755.0 * eE * c(+1 * M + 1 * Mp) + 10321.0 * c(+2 * D - 2 * F) + 79661.0 * c(+1 * Mp - 2 * F) + -34782.0 * c(+4 * D - 1 * Mp) + -23210.0 * c(+3 * Mp) + -21636.0 * c(+4 * D - 2 * Mp)
+        + 24208.0 * eE * c(+2 * D + 1 * M - 1 * Mp) + 30824.0 * eE * c(+2 * D + 1 * M) + -8379.0 * c(+1 * D - 1 * Mp) + -16675.0 * eE * c(+1 * D + 1 * M) + -12831.0 * eE * c(+2 * D - 1 * M + 1 * Mp) + -10445.0 * c(+2 * D + 2 * Mp)
+        + -11650.0 * c(+4 * D) + 14403.0 * c(+2 * D - 3 * Mp) + -7003.0 * eE * c(+1 * M - 2 * Mp) + 10056.0 * eE * c(+2 * D - 1 * M - 2 * Mp) + 6322.0 * c(+1 * D + 1 * Mp) + -9884.0 * eE * eE * c(+2 * D - 2 * M)
+        + 5751.0 * eE * c(+1 * M + 2 * Mp) + -4950.0 * eE * eE * c(+2 * D - 2 * M - 1 * Mp) + 4130.0 * c(+2 * D + 1 * Mp - 2 * F) + -3958.0 * eE * c(+4 * D - 1 * M - 1 * Mp) + 3258.0 * c(+3 * D - 1 * Mp) + 2616.0 * eE * c(+2 * D + 1 * M + 1 * Mp)
+        + -1897.0 * eE * c(+4 * D - 1 * M - 2 * Mp) + -2117.0 * eE * eE * c(+2 * M - 1 * Mp) + 2354.0 * eE * eE * c(+2 * D + 2 * M - 1 * Mp) + -1423.0 * c(+4 * D + 1 * Mp) + -1117.0 * c(+4 * Mp) + -1571.0 * eE * c(+4 * D - 1 * M)
+        + -1739.0 * c(+1 * D - 2 * Mp) + -4421.0 * c(+2 * Mp - 2 * F) + 1165.0 * eE * eE * c(+2 * M + 1 * Mp) + 8752.0 * c(+2 * D - 1 * Mp - 2 * F);
+      const sumB = 5128122.0 * s(+1 * F) + 280602.0 * s(+1 * Mp + 1 * F) + 277693.0 * s(+1 * Mp - 1 * F) + 173237.0 * s(+2 * D - 1 * F) + 55413.0 * s(+2 * D - 1 * Mp + 1 * F) + 46271.0 * s(+2 * D - 1 * Mp - 1 * F)
+        + 32573.0 * s(+2 * D + 1 * F) + 17198.0 * s(+2 * Mp + 1 * F) + 9266.0 * s(+2 * D + 1 * Mp - 1 * F) + 8822.0 * s(+2 * Mp - 1 * F) + 8216.0 * eE * s(+2 * D - 1 * M - 1 * F) + 4324.0 * s(+2 * D - 2 * Mp - 1 * F)
+        + 4200.0 * s(+2 * D + 1 * Mp + 1 * F) + -3359.0 * eE * s(+2 * D + 1 * M - 1 * F) + 2463.0 * eE * s(+2 * D - 1 * M - 1 * Mp + 1 * F) + 2211.0 * eE * s(+2 * D - 1 * M + 1 * F) + 2065.0 * eE * s(+2 * D - 1 * M - 1 * Mp - 1 * F) + -1870.0 * eE * s(+1 * M - 1 * Mp - 1 * F)
+        + 1828.0 * s(+4 * D - 1 * Mp - 1 * F) + -1794.0 * eE * s(+1 * M + 1 * F) + -1749.0 * s(+3 * F) + -1565.0 * eE * s(+1 * M - 1 * Mp + 1 * F) + -1491.0 * s(+1 * D + 1 * F) + -1475.0 * eE * s(+1 * M + 1 * Mp + 1 * F)
+        + -1410.0 * eE * s(+1 * M + 1 * Mp - 1 * F) + -1344.0 * eE * s(+1 * M - 1 * F) + -1335.0 * s(+1 * D - 1 * F) + 1107.0 * s(+3 * Mp + 1 * F) + 1021.0 * s(+4 * D - 1 * F) + 833.0 * s(+4 * D - 1 * Mp + 1 * F)
+        + 777.0 * s(+1 * Mp - 3 * F) + 671.0 * s(+4 * D - 2 * Mp + 1 * F) + 607.0 * s(+2 * D - 3 * F) + 596.0 * s(+2 * D + 2 * Mp - 1 * F) + 491.0 * eE * s(+2 * D - 1 * M + 1 * Mp - 1 * F) + -451.0 * s(+2 * D - 2 * Mp + 1 * F)
+        + 439.0 * s(+3 * Mp - 1 * F) + 422.0 * s(+2 * D + 2 * Mp + 1 * F) + 421.0 * s(+2 * D - 3 * Mp - 1 * F) + -366.0 * eE * s(+2 * D + 1 * M - 1 * Mp + 1 * F) + -351.0 * eE * s(+2 * D + 1 * M + 1 * F) + 331.0 * s(+4 * D + 1 * F)
+        + 315.0 * eE * s(+2 * D - 1 * M + 1 * Mp + 1 * F) + 302.0 * eE * eE * s(+2 * D - 2 * M - 1 * F) + -283.0 * s(+1 * Mp + 3 * F) + -229.0 * eE * s(+2 * D + 1 * M + 1 * Mp - 1 * F) + 223.0 * eE * s(+1 * D + 1 * M - 1 * F) + 223.0 * eE * s(+1 * D + 1 * M + 1 * F)
+        + -220.0 * eE * s(+1 * M - 2 * Mp - 1 * F) + -220.0 * eE * s(+2 * D + 1 * M - 1 * Mp - 1 * F) + -185.0 * s(+1 * D + 1 * Mp + 1 * F) + 181.0 * eE * s(+2 * D - 1 * M - 2 * Mp - 1 * F) + -177.0 * eE * s(+1 * M + 2 * Mp + 1 * F) + 176.0 * s(+4 * D - 2 * Mp - 1 * F)
+        + 166.0 * eE * s(+4 * D - 1 * M - 1 * Mp - 1 * F) + -164.0 * s(+1 * D + 1 * Mp - 1 * F) + 132.0 * s(+4 * D + 1 * Mp - 1 * F) + -119.0 * s(+1 * D - 1 * Mp - 1 * F) + 115.0 * eE * s(+4 * D - 1 * M - 1 * F) + 107.0 * eE * eE * s(+2 * D - 2 * M + 1 * F)
+        + -2235.0 * s(+1 * Lp) + 382.0 * s(+1 * A3) + 175.0 * s(+1 * A1 - 1 * F) + 175.0 * s(+1 * A1 + 1 * F) + 127.0 * s(+1 * Lp - 1 * Mp) + -115.0 * s(+1 * Lp + 1 * Mp);
+      const lam = ((Lp + sumL / 1e6) % 360 + 360) % 360; // longitudine eclittica (gradi)
+      const bet = sumB / 1e6; // latitudine eclittica (gradi)
+      const distKm = (385000560 + sumR) / 1000; // distanza geocentrica (km)
+      const lamSun = Lp - D + 1.9148 * s(M) + 0.02 * s(2 * M); // longitudine del Sole (media + eq. del centro)
+      return {lam, bet, distKm, lamSun};
+    }
 
-/* collasso pannello (mobile): tap sulla barra per comprimere/espandere;
-   la X chiude e torna alla visione globale */
-document.getElementById("infoGrabber").addEventListener("click",()=>{
-  if(!isMobileSheet()) return;
-  infoPanel.classList.toggle("collapsed");
-  scheduleSheetFrac();
-});
-function scheduleSheetFrac(){ setTimeout(updateSheetFrac, 270); }
+    /* ---------- rilevamento eclissi (geocentrico) ---------- */
+    const R_SUN_KM = 695700, R_MOON_KM = 1737.4, R_EARTH_KM = 6371;
+    function earthSunKm(tDays) {
+      const p = PLANETS.find(q => q.id === "terra");
+      const n = 360 / p.T, L = p.L0 + n * tDays;
+      const M = ((L - (p.Omega + p.omega)) % 360 + 360) % 360 * DEG;
+      const e0 = eclipticFromE(p, solveKepler(M, p.e));
+      return Math.hypot(e0.X, e0.Y, e0.Z) * AU_KM;
+    }
+    function eclipseAt(tDays) {
+      const m = moonState(tDays);
+      const dES = earthSunKm(tDays), dEM = m.distKm;
+      const lm = m.lam * DEG, bm = m.bet * DEG, ls = m.lamSun * DEG;
+      const moonV = [Math.cos(bm) * Math.cos(lm), Math.cos(bm) * Math.sin(lm), Math.sin(bm)];
+      const sunV = [Math.cos(ls), Math.sin(ls), 0];
+      const ang = (u, v) => {
+        const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        return Math.acos(Math.min(1, Math.max(-1, d)));
+      };
+      const side = moonV[0] * sunV[0] + moonV[1] * sunV[1] + moonV[2] * sunV[2]; // >0 fase nuova, <0 piena
+      // eclissi lunare: Luna vicino al punto anti-solare
+      const aL = ang(moonV, [-sunV[0], -sunV[1], -sunV[2]]);
+      const off = dEM * Math.sin(aL); // distanza del centro lunare dall'asse del cono d'ombra (km)
+      const rU = R_EARTH_KM - dEM * (R_SUN_KM - R_EARTH_KM) / dES; // raggio ombra alla distanza lunare
+      const rP = R_EARTH_KM + dEM * (R_SUN_KM + R_EARTH_KM) / dES; // raggio penombra
+      let lunar = null;
+      if (side < 0) {
+        if (off < rU - R_MOON_KM) lunar = "totale";
+        else if (off < rU + R_MOON_KM) lunar = "parziale";
+        else if (off < rP + R_MOON_KM) lunar = "penombrale";
+      }
+      // eclissi solare: Luna tra Terra e Sole.
+      // Test topocentrico-esistenziale: se l'asse Sole–Luna taglia la Terra (off < R_E),
+      // nel punto di taglio i centri sono allineati → totale o annulare (confronto raggi angolari lì).
+      // Parziale solo se non c'è totale/annulare e il cono di penombra lunare tocca la Terra.
+      const aS = ang(moonV, sunV);
+      let solar = null;
+      if (side > 0) {
+        if (off < R_EARTH_KM) {
+          const q = Math.sqrt(Math.max(0, R_EARTH_KM * R_EARTH_KM - off * off));
+          const dP = dEM * Math.cos(aS) - q;   // punto di taglio → Luna (km)
+          const dPS = dES - q;               // punto di taglio → Sole (km, ≈)
+          solar = (R_MOON_KM / dP >= R_SUN_KM / dPS) ? "totale" : "annulare";
+        } else {
+          // cono di penombra lunare (tangenti interne Sole–Luna): raggio R_M alla Luna,
+          // semiangolo (R_S+R_M)/dSM → alla Terra (L=dEM) raggio ≈ R_M + dEM*(R_S+R_M)/dES.
+          // Penombra tocca la sfera terrestre se off < R_E + raggio penombra.
+          const rPm = R_MOON_KM + dEM * (R_SUN_KM + R_MOON_KM) / dES;
+          if (off < R_EARTH_KM + rPm) solar = "parziale";
+        }
+      }
+      return {lunar, solar, off, rU, aS};
+    }
 
-/* Altezza reale di #timebar -> var(--tb-h): lo stato collassato del pannello
-   (mobile) deve restare sopra la barra, che può cambiare altezza a seconda
-   della larghezza (pulsanti che vanno a capo, safe-area, ecc.). */
-const timebarEl=document.getElementById("timebar");
-function updateTimebarVar(){
-  const h=timebarEl.getBoundingClientRect().height;
-  document.documentElement.style.setProperty("--tb-h",h+"px");
-}
-updateTimebarVar();
-if(typeof ResizeObserver!=="undefined"){
-  new ResizeObserver(updateTimebarVar).observe(timebarEl);
-} else {
-  addEventListener("resize",updateTimebarVar);
-}
+    /* ---------- costruzione scene ---------- */
+    function buildStars() {
+      const n = 4500, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const r = 3800 + Math.random() * 1500, t = Math.acos(2 * Math.random() - 1), ph = Math.random() * Math.PI * 2;
+        pos[i * 3] = r * Math.sin(t) * Math.cos(ph); pos[i * 3 + 1] = r * Math.cos(t); pos[i * 3 + 2] = r * Math.sin(t) * Math.sin(ph);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      stars = new THREE.Points(g, new THREE.PointsMaterial({color: 0xdfe8ff, size: 1.5, sizeAttenuation: false}));
+      scene.add(stars);
+    }
+    function buildSun() {
+      const fb = sunTexture();
+      sun = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32),
+        new THREE.MeshBasicMaterial({map: fb}));
+      sun.userData.fallbackMap = fb;
+      scene.add(sun);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .9
+      }));
+      sun.add(glow); sun.userData.glow = glow;
+      const sunLabel = document.createElement("div");
+      sunLabel.className = "plabel"; sunLabel.textContent = "Sole"; document.body.appendChild(sunLabel);
+      sun.userData.labelEl = sunLabel;
+      sun.userData.id = "sole";
+      const sunHit = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({visible: false}));
+      sun.add(sunHit);
+      sun.userData.hitProxy = sunHit;
+    }
+    function planetMeshTextures(p) {
+      switch (p.id) {
+        case "mercurio": return rockyTexture(["#9a938c", "#8d8680"], ["#6e675f", "#b3aca2", "#5d564f"], {});
+        case "venere": return bandedTexture(["#e8c98a", "#d8b56a", "#cfa95c", "#efe0b0"], {noise: ["rgba(255,245,220,.06)"]});
+        case "terra": return earthTexture();
+        case "marte": return rockyTexture(["#b3572a", "#c96b34"], ["#8a3d1e", "#d98a54", "#7a3418", "#e8b48a"], {poles: true});
+        case "giove": return bandedTexture(["#d8b98a", "#c49a62", "#a87b4d", "#e8d3ae", "#b5885a", "#8f6a44"], {spot: "#d1603d", noise: ["rgba(255,255,255,.05)"]});
+        case "saturno": return bandedTexture(["#e3d3a3", "#d4c08a", "#cbb076", "#efe3bd"], {noise: ["rgba(255,255,255,.04)"]});
+        case "uranio": return bandedTexture(["#9bd4d4", "#a8dcdc", "#8fc9cc"], {noise: ["rgba(255,255,255,.03)"]});
+        case "nettuno": return bandedTexture(["#2e5fd0", "#3568d8", "#2a55b8", "#4a7de0"], {spot: "#1a3a8a", noise: ["rgba(255,255,255,.04)"]});
+      }
+    }
+    function buildPlanets() {
+      PLANETS.forEach(p => {
+        const pivot = new THREE.Group();
+        const tiltG = new THREE.Group();
+        tiltG.rotation.x = -p.tilt * DEG; // inclina l'asse verso −Y/+Z: polo nord verso λ eclittico 90° (NCP vero)
+        pivot.add(tiltG);
+        const r = visualRadius(p.rKm);
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 40, 28),
+          new THREE.MeshStandardMaterial({map: planetMeshTextures(p), roughness: .92, metalness: 0})
+        );
+        mesh.scale.setScalar(r);
+        tiltG.add(mesh);
+        // proxy invisibile per il click
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({visible: false}));
+        hit.scale.setScalar(Math.max(r * 1.9, 4.5));
+        hit.userData.id = p.id;
+        pivot.add(hit);
+        scene.add(pivot);
+        const labelEl = document.createElement("div");
+        labelEl.className = "plabel"; labelEl.textContent = p.name;
+        document.body.appendChild(labelEl);
+        const obj = {pivot, tiltG, mesh, hit, data: p, labelEl, r, id: p.id, fallbackMap: mesh.material.map};
+        // nuvole di Terra (layer separato, attivo solo con le texture reali)
+        if (p.id === "terra") {
+          const cl = new THREE.Mesh(new THREE.SphereGeometry(1.02, 40, 28),
+            new THREE.MeshStandardMaterial({transparent: true, opacity: .55, depthWrite: false, roughness: 1}));
+          cl.scale.setScalar(r); cl.visible = false;
+          tiltG.add(cl);
+          obj.clouds = cl;
+        }
+        // anelli
+        if (p.id === "saturno" || p.id === "uranio") {
+          const inner = r * 1.35, outer = r * (p.id === "saturno" ? 2.35 : 1.9);
+          const geo = new THREE.RingGeometry(inner, outer, 128);
+          const posA = geo.attributes.position, uv = geo.attributes.uv;
+          for (let i = 0; i < posA.count; i++) {
+            const rr = Math.hypot(posA.getX(i), posA.getY(i));
+            uv.setXY(i, (rr - inner) / (outer - inner), .5);
+          }
+          const rfb = p.id === "saturno" ? ringTexture() : null;
+          const mat = new THREE.MeshBasicMaterial({
+            map: rfb,
+            color: p.id === "saturno" ? 0xffffff : 0x88aacc,
+            transparent: true, side: THREE.DoubleSide, opacity: p.id === "saturno" ? 0.9 : 0.35, depthWrite: false
+          });
+          const ring = new THREE.Mesh(geo, mat);
+          ring.rotation.x = Math.PI / 2;
+          tiltG.add(ring);
+          if (p.id === "saturno") {obj.ringMat = mat; obj.fallbackRingMap = rfb;}
+        }
+        planetObjs[p.id] = obj;
+      });
+      // Luna
+      const moonMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 24, 16),
+        new THREE.MeshStandardMaterial({
+          map: rockyTexture(["#b8b8b2", "#a8a8a2"], ["#7d7d78", "#d0d0c8"], {}), roughness: 1
+        })
+      );
+      moonMesh.userData.fallbackMap = moonMesh.material.map;
+      moonMesh.scale.setScalar(visualRadius(MOON.rKm) * 0.9);
+      scene.add(moonMesh);
+      const moonLabel = document.createElement("div");
+      moonLabel.className = "plabel"; moonLabel.textContent = "Luna";
+      moonLabel.style.fontSize = "9px"; document.body.appendChild(moonLabel);
+      moonObj = {mesh: moonMesh, labelEl: moonLabel};
+      // hit proxy cliccabile per la Luna
+      const moonHit = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({visible: false}));
+      moonHit.scale.setScalar(2.6); moonHit.userData.id = "luna";
+      scene.add(moonHit);
+      moonObj.hit = moonHit;
+    }
+    let orbitLines = [];
+    function buildOrbits() {
+      orbitLines.forEach(l => {scene.remove(l); l.geometry.dispose();});
+      orbitLines = [];
+      PLANETS.forEach(p => {
+        const pts = [];
+        for (let j = 0; j < 240; j++) {
+          const E = j / 240 * Math.PI * 2;
+          const e0 = eclipticFromE(p, E);
+          const r = Math.hypot(e0.X, e0.Y, e0.Z);
+          pts.push(eclToScene(e0, sceneScale(r)));
+        }
+        const g = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0x57a5ff, transparent: true, opacity: .22}));
+        scene.add(line);
+        orbitLines.push(line);
+      });
+    }
+    function updateSizes() {
+      PLANETS.forEach(p => {
+        const o = planetObjs[p.id];
+        o.r = visualRadius(p.rKm);
+        o.mesh.scale.setScalar(o.r);
+        o.hit.scale.setScalar(Math.max(o.r * 1.9, 4.5));
+        if (o.clouds) o.clouds.scale.setScalar(o.r * 1.02);
+      });
+      const sr = Math.max(9.9 * sizeK, 6);
+      sun.scale.setScalar(sr);
+      sun.userData.visR = sr; // raggio visivo reale (per l'offset dell'etichetta)
+      sun.userData.glow.scale.setScalar(5.2);
+      if (moonObj) moonObj.mesh.scale.setScalar(visualRadius(MOON.rKm) * 0.9);
+      buildOrbits();
+    }
+    buildStars(); buildSun(); buildPlanets(); updateSizes(); loadRealTextures();
 
-/* barra temporale retrattile (mobile): il grip in alto la comprime a una
-   riga essenziale (play + data). La scelta dell'utente viene persistita;
-   al primo avvio su mobile parte già collassata. */
-const tbToggle=document.getElementById("tbToggle");
-function setTbCollapsed(c,persist){
-  timebarEl.classList.toggle("collapsed",c);
-  tbToggle.setAttribute("aria-expanded",String(!c));
-  if(persist){ try{localStorage.setItem("tbCollapsed",c?"1":"0")}catch(e){} }
-}
-tbToggle.addEventListener("click",()=>{
-  setTbCollapsed(!timebarEl.classList.contains("collapsed"),true);
-});
-let tbStored=null; try{tbStored=localStorage.getItem("tbCollapsed")}catch(e){}
-setTbCollapsed(tbStored!==null?tbStored==="1":isMobileSheet(),false);
-function visViva(rAU,aAU){
-  const r=rAU*AU_KM, a=aAU*AU_KM;
-  return Math.sqrt(GM_SUN*(2/r-1/a));
-}
-function selectBody(id){
-  followId=id;
-  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.dataset.id===id));
-  const body = id==="sole"?SUN : id==="luna"?MOON : (PLANETS.find(p=>p.id===id)||{});
-  if(!body){ infoPanel.classList.remove("open"); return; }
-  document.getElementById("infoName").textContent=body.name;
-  document.getElementById("infoType").textContent=body.type || (id==="luna"?"Satellite naturale":"Stella");
-  let html="";
-  const f=body.fact;
-  html+=`<div class="kv"><span>Diametro</span><b>${f.d}</b></div>`;
-  html+=`<div class="kv"><span>Massa</span><b>${f.m}</b></div>`;
-  html+=`<div class="kv"><span>Periodo orbitale</span><b>${f.per}</b></div>`;
-  html+=`<div class="kv"><span>Durata del giorno</span><b>${f.day}</b></div>`;
-  html+=`<div class="kv"><span>Inclinazione assiale</span><b>${f.tilt}</b></div>`;
-  html+=`<div class="kv"><span>Satelliti</span><b>${f.moons}</b></div>`;
-  html+=`<div class="kv"><span>Distanza dal Sole</span><b id="curDist">—</b></div>`;
-  html+=`<div class="kv"><span>Velocità orbitale</span><b id="curVel">—</b></div>`;
-  infoKV.innerHTML=html;
-  document.getElementById("infoDesc").textContent=body.desc;
-  infoPanel.classList.add("open");
-  scheduleSheetFrac();
-}
-document.getElementById("infoClose").onclick=()=>{ infoPanel.classList.remove("open","collapsed"); followId=null; syncChips(); scheduleSheetFrac(); };
-document.getElementById("btnFocus").onclick=()=>{
-  if(!followId) return;
-  if(followId==="sole"){ cam.radius=60; cam.phi=1.1; }
-  else if(followId==="luna"){ cam.radius=12; }
-  else cam.radius=planetObjs[followId].r*7;
-};
+    /* ---------- camera: controlli orbitali personalizzati ---------- */
+    const cam = {theta: 0.9, phi: 1.05, radius: 270, target: new THREE.Vector3()};
+    function camRadiusMin() {return followId && planetObjs[followId] ? planetObjs[followId].r * 3.5 : 8;}
+    const _camUp = new THREE.Vector3(), _camAlt = new THREE.Vector3();
+    const isMobileSheet = () => matchMedia("(max-width:760px)").matches;
+    let sheetFrac = 0; // quota di altezza schermo occupata dal pannello (mobile)
+    function updateSheetFrac() {sheetFrac = isMobileSheet() ? Math.min(1, infoPanel.getBoundingClientRect().height / innerHeight) : 0;}
+    function applyCamera() {
+      const t = cam.target;
+      const sp = Math.sin(cam.phi);
+      camera.position.set(
+        t.x + cam.radius * sp * Math.cos(cam.theta),
+        t.y + cam.radius * Math.cos(cam.phi),
+        t.z + cam.radius * sp * Math.sin(cam.theta)
+      );
+      camera.lookAt(t);
+      // mobile: il pannello info è un bottom-sheet che copre il basso del
+      // schermo -> sposta l'inquadratura in modo che il corpo segua visto nella
+      // parte superiore, sopra il pannello
+      if (infoPanel && infoPanel.classList.contains("open") && isMobileSheet()) {
+        _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+        // sposta il look-at verso il basso: il corpo resta a circa il 70% della
+        // zona libera (un po' sotto il centro, non in cima)
+        const halfH = cam.radius * Math.tan(camera.fov * Math.PI / 360);
+        // la zona libera esclude anche la barra temporale (retrattile o espansa)
+        const tbFrac = timebarEl.getBoundingClientRect().height / innerHeight;
+        const f = (1 - sheetFrac - tbFrac) * 0.60;
+        const d = (0.5 - f) * 2 * halfH;
+        _camAlt.set(t.x - _camUp.x * d, t.y - _camUp.y * d, t.z - _camUp.z * d);
+        camera.lookAt(_camAlt);
+      }
+      // sincronizza le matrici della camera PRIMA della proiezione delle etichette:
+      // renderer.render() (chiamato più avanti nel frame) le aggiornerebbe troppo
+      // tardi, facendo apparire le etichette con la camera del frame precedente
+      camera.updateMatrixWorld(true);
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    }
+    const pointers = new Map();
+    let downPos = null, pinchDist = 0;
+    renderer.domElement.addEventListener("pointerdown", e => {
+      pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      downPos = {x: e.clientX, y: e.clientY};
+      renderer.domElement.setPointerCapture(e.pointerId);
+    });
+    renderer.domElement.addEventListener("pointermove", e => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0) cam.radius = Math.max(camRadiusMin(), cam.radius * pinchDist / Math.max(d, 1));
+        pinchDist = d; return;
+      }
+      if (pointers.size === 1) {
+        cam.theta -= (e.clientX - prev.x) * 0.005;
+        cam.phi = Math.min(Math.PI - 0.05, Math.max(0.05, cam.phi - (e.clientY - prev.y) * 0.005));
+      }
+    });
+    renderer.domElement.addEventListener("pointerup", e => {
+      pointers.delete(e.pointerId); pinchDist = 0;
+      const moved = downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5;
+      downPos = null;
+      if (!moved) pick(e);
+    });
+    renderer.domElement.addEventListener("pointercancel", e => {pointers.delete(e.pointerId); pinchDist = 0;});
+    renderer.domElement.addEventListener("wheel", e => {
+      e.preventDefault();
+      cam.radius = Math.max(camRadiusMin(), cam.radius * Math.pow(1.0012, e.deltaY));
+    }, {passive: false});
 
-/* ---------- chips ---------- */
-const chipsEl=document.getElementById("chips");
-function buildChips(){
-  const all=[{id:"sole",name:"☀ Sole"},...PLANETS.map(p=>({id:p.id,name:p.name})),{id:"luna",name:"🌙 Luna"}];
-  all.forEach(b=>{
-    const c=document.createElement("span");
-    c.className="chip"; c.dataset.id=b.id; c.textContent=b.name;
-    c.onclick=()=>selectBody(b.id);
-    chipsEl.appendChild(c);
-  });
-}
-function syncChips(){
-  document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.dataset.id===followId));
-}
-buildChips();
+    /* ---------- picking ---------- */
+    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+    function pick(e) {
+      mouse.x = (e.clientX / innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+      ray.setFromCamera(mouse, camera);
+      const hits = [];
+      PLANETS.forEach(p => {if (planetObjs[p.id]) hits.push(planetObjs[p.id].hit);});
+      hits.push(moonObj.hit, sun.userData.hitProxy);
+      const inter = ray.intersectObjects(hits, false);
+      if (inter.length) {
+        const id = inter[0].object.userData.id || "sole";
+        selectBody(id);
+      }
+    }
 
-/* ---------- UI: tempo ---------- */
-const dateMain=document.getElementById("dateMain");
-const dateDelta=document.getElementById("dateDelta");
-const speedDisplay=document.getElementById("speedDisplay");
-const btnPlay=document.getElementById("btnPlay");
-const speedSlider=document.getElementById("speedSlider");
+    /* ---------- pannello info ---------- */
+    const infoPanel = document.getElementById("infoPanel");
+    const infoKV = document.getElementById("infoKV");
 
-btnPlay.onclick=()=>{ playing=!playing; btnPlay.textContent=playing?"⏸ Pausa":"▶ Riproduci"; };
-function jumpTime(ms){ simDays=(ms-J2000_MS)/86400000; refreshNextEclipse(); }
-document.getElementById("btnToday").onclick=()=>{ jumpTime(Date.now()); };
-document.querySelectorAll("[data-step]").forEach(b=>{
-  b.onclick=()=>{ simDays+=parseFloat(b.dataset.step); refreshNextEclipse(); };
-});
-const dateInput=document.getElementById("dateInput");
-dateInput.addEventListener("change",()=>{
-  const ms=Date.parse(dateInput.value);
-  if(Number.isFinite(ms)) jumpTime(ms);
-});
+    /* collasso pannello (mobile): tap sulla barra per comprimere/espandere;
+       la X chiude e torna alla visione globale */
+    document.getElementById("infoGrabber").addEventListener("click", () => {
+      if (!isMobileSheet()) return;
+      infoPanel.classList.toggle("collapsed");
+      scheduleSheetFrac();
+    });
+    function scheduleSheetFrac() {setTimeout(updateSheetFrac, 270);}
 
-/* ---------- prossima eclissi (scansione in avanti) ---------- */
-let nextEclipse=null; // {tMax, kind:"lunare|solare", type}
-function findNextEclipse(fromDays){
-  const STEP=1/24; // passo 1 h, max ~400 giorni
-  let tHit=null;
-  for(let t=fromDays;t<=fromDays+400 && !tHit;t+=STEP){
-    const e=eclipseAt(t);
-    if(e.lunar||e.solar) tHit=t;
-  }
-  if(tHit===null) return null;
-  const kind=eclipseAt(tHit).lunar?"lunare":"solare";
-  // raffinamento: minimo locale dell'angolo (passo 5 min, ±2 h)
-  let bestT=tHit, bestS=Infinity;
-  for(let t=tHit-2;t<=tHit+2;t+=1/288){
-    const e=eclipseAt(t);
-    if(!e.lunar&&!e.solar) continue;
-    const s=kind==="lunare"?e.off:e.aS;
-    if(s<bestS){ bestS=s; bestT=t; }
-  }
-  const eB=eclipseAt(bestT);
-  return { tMax:bestT, kind, type:kind==="lunare"?eB.lunar:eB.solar };
-}
-function refreshNextEclipse(){
-  const r=findNextEclipse(simDays);
-  nextEclipse=r;
-  const el=document.getElementById("eclNext");
-  if(!r){ el.textContent="Nessuna entro 400 giorni"; return; }
-  const d=new Date(J2000_MS+r.tMax*86400000);
-  const utc=d.toLocaleString("it-IT",{timeZone:"UTC",day:"2-digit",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})+" UTC";
-  el.textContent="Eclissi "+r.kind+" "+r.type+" — "+utc;
-}
-refreshNextEclipse();
-document.getElementById("btnEclGo").onclick=()=>{
-  const r=findNextEclipse(simDays); // ri-scansiona dalla data corrente
-  if(!r) return;
-  simDays=r.tMax-45/1440; // ~45 min prima del massimo
-  refreshNextEclipse();
-};
-function sliderToSpeed(v){ return Math.pow(10, v/100*6.5 - 3.5); }
-function speedToSlider(s){ return Math.min(100, Math.max(0, (Math.log10(s)+3.5)/6.5*100)); }
-speedSlider.oninput=e=>{ speed=sliderToSpeed(+e.target.value); };
-function fmtSpeed(s){
-  const n=(x,d)=>x.toLocaleString("it-IT",{minimumFractionDigits:d,maximumFractionDigits:d});
-  if(s>=10) return n(s,s<100?1:0)+" giorni/s";
-  if(s>=1) return n(s,2)+" giorni/s";
-  if(s>=1/24) return n(s*24,1)+" ore/s";
-  if(s>=1/1440) return n(s*1440,0)+" min/s";
-  if(s>=1/5000) return n(s*86400,1)+" s/s";
-  return "tempo reale";
-}
-const presets=[
-  ["Tempo reale",1/86400],["1 h/s",1/24],["1 g/s",1],["1 set/s",7],["1 mese/s",30.44],["1 anno/s",365.25]
-];
-const presetsEl=document.getElementById("presets");
-presets.forEach(([lab,sp])=>{
-  const b=document.createElement("button");
-  b.className="btn tiny"; b.textContent=lab;
-  b.onclick=()=>{ speed=sp; speedSlider.value=speedToSlider(sp); };
-  presetsEl.appendChild(b);
-});
-document.getElementById("distSlider").oninput=e=>{ distK=+e.target.value; document.getElementById("distVal").textContent=distK; updateSizes(); };
-document.getElementById("sizeSlider").oninput=e=>{ sizeK=+e.target.value; document.getElementById("sizeVal").textContent=sizeK.toLocaleString("it-IT",{minimumFractionDigits:2})+"×"; updateSizes(); };
-document.getElementById("distVal").textContent=distK;
-document.getElementById("sizeVal").textContent="1,00×";
-document.getElementById("chkOrbits").onchange=e=>orbitLines.forEach(l=>l.visible=e.target.checked);
-let labelsOn=true;
-document.getElementById("chkLabels").onchange=e=>{ labelsOn=e.target.checked; };
-document.getElementById("chkTexReal").onchange=e=>{
-  useRealTextures=e.target.checked;
-  applyTextureMaps();
-  if(useRealTextures) loadRealTextures();
-};
-document.getElementById("chkStars").onchange=e=>stars.visible=e.target.checked;
-document.getElementById("btnTop").onclick=()=>{ cam.phi=0.05; cam.radius=420; };
-document.getElementById("btnPlane").onclick=()=>{ cam.phi=1.45; cam.radius=300; };
-document.getElementById("btnResetCam").onclick=()=>{ cam.theta=0.9; cam.phi=1.05; cam.radius=270; };
-document.getElementById("btnResetSet").onclick=()=>{
-  const d=document.getElementById("distSlider"), s=document.getElementById("sizeSlider");
-  d.value=60; s.value=1;
-  d.dispatchEvent(new Event("input"));
-  s.dispatchEvent(new Event("input"));
-};
-
-/* ---------- mobile: toggle impostazioni + scrim ---------- */
-(function(){
-  const btn=document.getElementById("btnSettings"),
-        set=document.getElementById("settings"),
-        scrim=document.getElementById("scrim");
-  const isTouch=matchMedia("(pointer:coarse)").matches;
-  function closeSet(){ set.classList.remove("open"); scrim.classList.remove("open"); }
-  btn.onclick=e=>{ e.stopPropagation(); set.classList.toggle("open"); scrim.classList.toggle("open",set.classList.contains("open")); };
-  scrim.onclick=closeSet;
-  document.getElementById("settingsClose").onclick=closeSet;
-  // hint: versione touch
-  if(isTouch){
-    document.getElementById("hint").textContent="1 dito: ruota · 2 dita: zoom · tocca un pianeta per i dettagli";
-    set.onclick=e=>{ if(e.target===set) closeSet(); };
-  }
-})();
-
-/* ---------- loop ---------- */
-const clock=new THREE.Clock();
-const tmpV=new THREE.Vector3();
-const moonDir=new THREE.Vector3(), moonDirScene=new THREE.Vector3();
-let bannerCache=null;
-function frame(){
-  requestAnimationFrame(frame);
-  const dt=Math.min(clock.getDelta(), 0.1);
-  if(playing) simDays+=dt*speed;
-
-  // posizioni
-  PLANETS.forEach(p=>{
-    const o=planetObjs[p.id];
-    const {v,rAU,E}=planetScenePos(p,simDays);
-    o.pivot.position.copy(v);
-    o.curR=rAU; o.curE=E;
-    if(p.id==="terra"){
-      // fase ancorata al GMST: meridiano 0° verso RA=GMST (verificato: con tilt su X, rotation.y=GMST è esatto)
-      o.mesh.rotation.y = ((280.4606183 + 360.98564736629*simDays)%360)*DEG;
+    /* Altezza reale di #timebar -> var(--tb-h): lo stato collassato del pannello
+       (mobile) deve restare sopra la barra, che può cambiare altezza a seconda
+       della larghezza (pulsanti che vanno a capo, safe-area, ecc.). */
+    const timebarEl = document.getElementById("timebar");
+    function updateTimebarVar() {
+      const h = timebarEl.getBoundingClientRect().height;
+      document.documentElement.style.setProperty("--tb-h", h + "px");
+    }
+    updateTimebarVar();
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(updateTimebarVar).observe(timebarEl);
     } else {
-      o.mesh.rotation.y = 2*Math.PI*simDays/Math.abs(p.rotD) * (p.rotD<0?-1:1);
+      addEventListener("resize", updateTimebarVar);
     }
-    if(o.clouds) o.clouds.rotation.y = o.mesh.rotation.y*1.07;
-  });
-  // Sole
-  sun.rotation.y=2*Math.PI*simDays/25.4;
 
-  // Luna: posizione reale da elementi medi (Meeus), distanza visiva invariata
-  const eo=planetObjs["terra"];
-  const mst=moonState(simDays);
-  {
-    const lb=mst.lam*DEG, bb=mst.bet*DEG;
-    moonDir.set(Math.cos(bb)*Math.cos(lb), Math.cos(bb)*Math.sin(lb), Math.sin(bb)); // eclittica (X,Y,Z)
-    moonDirScene.set(moonDir.x, moonDir.z, -moonDir.y); // -> scena
-  }
-  const a=eo.r*3.1;
-  moonObj.mesh.position.copy(eo.pivot.position).addScaledVector(moonDirScene, a);
-  moonObj.hit.position.copy(moonObj.mesh.position);
-
-  // "prossima eclissi": se la timebar ha superato l'eclissi annunciata, ri-scansiona (una sola volta per incrocio)
-  if(nextEclipse && simDays>nextEclipse.tMax+1) refreshNextEclipse();
-  // rilevamento eclissi: banner + Luna rossa sangue durante la totalità lunare
-  const ecl=eclipseAt(simDays);
-  let bText=null;
-  if(ecl.lunar) bText=(ecl.lunar==="totale"?"🌑":"🌘")+" Eclissi lunare "+ecl.lunar+" in corso";
-  else if(ecl.solar) bText=(ecl.solar==="parziale"?"🌗":ecl.solar==="annulare"?"🌕":"🌑")+" Eclissi solare "+ecl.solar+" in corso";
-  if(bText!==bannerCache){
-    bannerCache=bText;
-    const b=document.getElementById("eclipseBanner");
-    if(bText){ b.textContent=bText; b.classList.add("show"); b.classList.toggle("lunar",!!ecl.lunar); b.classList.toggle("solar",!!ecl.solar); }
-    else { b.classList.remove("show"); }
-    document.getElementById("hint").style.opacity=bText?0:"";
-  }
-  const cU=ecl.lunar?(ecl.rU+R_MOON_KM-ecl.off)/(2*R_MOON_KM):0; // copertura ombra (1 = totalità)
-  const f=Math.max(0,Math.min(1,(cU-0.5)/0.5));
-  moonObj.mesh.material.color.setRGB(1, 1-0.62*f, 1-0.82*f);
-
-  // target camera
-  if(followId==="sole"||followId===null||followId===undefined){ cam.target.set(0,0,0); }
-  else if(followId==="luna"){ cam.target.copy(moonObj.mesh.position); }
-  else { const o=planetObjs[followId]; if(o) cam.target.copy(o.pivot.position); }
-  applyCamera();
-
-  // metriche live
-  const curDist=document.getElementById("curDist"), curVel=document.getElementById("curVel");
-  if(infoPanel.classList.contains("open") && followId){
-    let rAU=null, aAU=null;
-    if(followId==="luna"){ rAU=null; }
-    else { const o=planetObjs[followId]; if(o){ rAU=o.curR; aAU=o.data.a; } }
-    if(rAU!==null){
-      curDist.textContent=rAU.toFixed(3)+" AU ("+Math.round(rAU*AU_KM/1e6).toLocaleString("it-IT")+" M km)";
-      curVel.textContent=aAU ? visViva(rAU,aAU).toFixed(2)+" km/s" : "—";
-    } else if(followId==="luna"){
-      const dKm=mst.distKm;
-      curDist.textContent=Math.round(dKm).toLocaleString("it-IT")+" km ("+(dKm/AU_KM).toFixed(5)+" AU)";
-      curVel.textContent="≈1,02 km/s";
+    /* barra temporale retrattile (mobile): il grip in alto la comprime a una
+       riga essenziale (play + data). La scelta dell'utente viene persistita;
+       al primo avvio su mobile parte già collassata. */
+    const tbToggle = document.getElementById("tbToggle");
+    function setTbCollapsed(c, persist) {
+      timebarEl.classList.toggle("collapsed", c);
+      tbToggle.setAttribute("aria-expanded", String(!c));
+      if (persist) {try {localStorage.setItem("tbCollapsed", c ? "1" : "0")} catch (e) { } }
     }
-  }
+    tbToggle.addEventListener("click", () => {
+      setTbCollapsed(!timebarEl.classList.contains("collapsed"), true);
+    });
+    let tbStored = null; try {tbStored = localStorage.getItem("tbCollapsed")} catch (e) { }
+    setTbCollapsed(tbStored !== null ? tbStored === "1" : isMobileSheet(), false);
+    function visViva(rAU, aAU) {
+      const r = rAU * AU_KM, a = aAU * AU_KM;
+      return Math.sqrt(GM_SUN * (2 / r - 1 / a));
+    }
+    function selectBody(id) {
+      followId = id;
+      document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.id === id));
+      const body = id === "sole" ? SUN : id === "luna" ? MOON : (PLANETS.find(p => p.id === id) || {});
+      if (!body) {infoPanel.classList.remove("open"); return;}
+      document.getElementById("infoName").textContent = body.name;
+      document.getElementById("infoType").textContent = body.type || (id === "luna" ? "Satellite naturale" : "Stella");
+      let html = "";
+      const f = body.fact;
+      html += `<div class="kv"><span>Diametro</span><b>${f.d}</b></div>`;
+      html += `<div class="kv"><span>Massa</span><b>${f.m}</b></div>`;
+      html += `<div class="kv"><span>Periodo orbitale</span><b>${f.per}</b></div>`;
+      html += `<div class="kv"><span>Durata del giorno</span><b>${f.day}</b></div>`;
+      html += `<div class="kv"><span>Inclinazione assiale</span><b>${f.tilt}</b></div>`;
+      html += `<div class="kv"><span>Satelliti</span><b>${f.moons}</b></div>`;
+      html += `<div class="kv"><span>Distanza dal Sole</span><b id="curDist">—</b></div>`;
+      html += `<div class="kv"><span>Velocità orbitale</span><b id="curVel">—</b></div>`;
+      infoKV.innerHTML = html;
+      document.getElementById("infoDesc").textContent = body.desc;
+      infoPanel.classList.add("open");
+      scheduleSheetFrac();
+    }
+    document.getElementById("infoClose").onclick = () => {infoPanel.classList.remove("open", "collapsed"); followId = null; syncChips(); scheduleSheetFrac();};
+    document.getElementById("btnFocus").onclick = () => {
+      if (!followId) return;
+      if (followId === "sole") {cam.radius = 60; cam.phi = 1.1;}
+      else if (followId === "luna") {cam.radius = 12;}
+      else cam.radius = planetObjs[followId].r * 7;
+    };
 
-  // etichette
-  const showL = labelsOn;
-  const put=(el,obj,offY=0)=>{
-    if(!showL){ el.style.opacity=0; return; }
-    tmpV.copy(obj.position); tmpV.y+=offY;
-    tmpV.project(camera);
-    if(tmpV.z>1){ el.style.opacity=0; return; }
-    el.style.opacity=1;
-    el.style.left=((tmpV.x*0.5+0.5)*innerWidth)+"px";
-    el.style.top=((-tmpV.y*0.5+0.5)*innerHeight)+"px";
-  };
-  PLANETS.forEach(p=>{
-    const o=planetObjs[p.id];
-    put(o.labelEl,o.pivot,o.r*1.4+1);
-  });
-  put(moonObj.labelEl,moonObj.mesh,1);
-  put(sun.userData.labelEl,sun,(sun.userData.visR||10)*1.35);
+    /* ---------- chips ---------- */
+    const chipsEl = document.getElementById("chips");
+    function buildChips() {
+      const all = [{id: "sole", name: "☀ Sole"}, ...PLANETS.map(p => ({id: p.id, name: p.name})), {id: "luna", name: "🌙 Luna"}];
+      all.forEach(b => {
+        const c = document.createElement("span");
+        c.className = "chip"; c.dataset.id = b.id; c.textContent = b.name;
+        c.onclick = () => selectBody(b.id);
+        chipsEl.appendChild(c);
+      });
+    }
+    function syncChips() {
+      document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.id === followId));
+    }
+    buildChips();
 
-  // data
-  const now=Date.now();
-  const deltaDays=(simDays-(now-J2000_MS)/86400000);
-  dateMain.textContent=new Date(J2000_MS+simDays*86400000).toLocaleString("it-IT",{day:"2-digit",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  // sync campo data (ora locale, come datetime-local): evita campo stantio dopo salti/riproduzione
-  if(document.activeElement!==dateInput){
-    const d=new Date(J2000_MS+simDays*86400000);
-    dateInput.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-  }
-  dateDelta.textContent=Math.abs(deltaDays)>0.5 ? (deltaDays>0?"+":"−")+" "+Math.abs(deltaDays).toLocaleString("it-IT",{maximumFractionDigits:1})+" gg rispetto a oggi" : "";
-  speedDisplay.textContent=playing?fmtSpeed(speed):"in pausa";
+    /* ---------- UI: tempo ---------- */
+    const dateMain = document.getElementById("dateMain");
+    const dateDelta = document.getElementById("dateDelta");
+    const speedDisplay = document.getElementById("speedDisplay");
+    const btnPlay = document.getElementById("btnPlay");
+    const speedSlider = document.getElementById("speedSlider");
 
-  renderer.render(scene,camera);
-}
-addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
-  updateSheetFrac();
-  updateTimebarVar();
-});
-applyCamera();
-frame();
-</script>
+    btnPlay.onclick = () => {playing = !playing; btnPlay.textContent = playing ? "⏸ Pausa" : "▶ Riproduci";};
+    function jumpTime(ms) {simDays = (ms - J2000_MS) / 86400000; refreshNextEclipse();}
+    document.getElementById("btnToday").onclick = () => {jumpTime(Date.now());};
+    document.querySelectorAll("[data-step]").forEach(b => {
+      b.onclick = () => {simDays += parseFloat(b.dataset.step); refreshNextEclipse();};
+    });
+    const dateInput = document.getElementById("dateInput");
+    dateInput.addEventListener("change", () => {
+      const ms = Date.parse(dateInput.value);
+      if (Number.isFinite(ms)) jumpTime(ms);
+    });
+
+    /* ---------- prossima eclissi (scansione in avanti) ---------- */
+    let nextEclipse = null; // {tMax, kind:"lunare|solare", type}
+    function findNextEclipse(fromDays) {
+      const STEP = 1 / 24; // passo 1 h, max ~400 giorni
+      let tHit = null;
+      for (let t = fromDays; t <= fromDays + 400 && !tHit; t += STEP) {
+        const e = eclipseAt(t);
+        if (e.lunar || e.solar) tHit = t;
+      }
+      if (tHit === null) return null;
+      const kind = eclipseAt(tHit).lunar ? "lunare" : "solare";
+      // raffinamento: minimo locale dell'angolo (passo 5 min, ±2 h)
+      let bestT = tHit, bestS = Infinity;
+      for (let t = tHit - 2; t <= tHit + 2; t += 1 / 288) {
+        const e = eclipseAt(t);
+        if (!e.lunar && !e.solar) continue;
+        const s = kind === "lunare" ? e.off : e.aS;
+        if (s < bestS) {bestS = s; bestT = t;}
+      }
+      const eB = eclipseAt(bestT);
+      return {tMax: bestT, kind, type: kind === "lunare" ? eB.lunar : eB.solar};
+    }
+    function refreshNextEclipse() {
+      const r = findNextEclipse(simDays);
+      nextEclipse = r;
+      const el = document.getElementById("eclNext");
+      if (!r) {el.textContent = "Nessuna entro 400 giorni"; return;}
+      const d = new Date(J2000_MS + r.tMax * 86400000);
+      const utc = d.toLocaleString("it-IT", {timeZone: "UTC", day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"}) + " UTC";
+      el.textContent = "Eclissi " + r.kind + " " + r.type + " — " + utc;
+    }
+    refreshNextEclipse();
+    document.getElementById("btnEclGo").onclick = () => {
+      const r = findNextEclipse(simDays); // ri-scansiona dalla data corrente
+      if (!r) return;
+      simDays = r.tMax - 45 / 1440; // ~45 min prima del massimo
+      refreshNextEclipse();
+    };
+    function sliderToSpeed(v) {return Math.pow(10, v / 100 * 6.5 - 3.5);}
+    function speedToSlider(s) {return Math.min(100, Math.max(0, (Math.log10(s) + 3.5) / 6.5 * 100));}
+    speedSlider.oninput = e => {speed = sliderToSpeed(+e.target.value);};
+    function fmtSpeed(s) {
+      const n = (x, d) => x.toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
+      if (s >= 10) return n(s, s < 100 ? 1 : 0) + " giorni/s";
+      if (s >= 1) return n(s, 2) + " giorni/s";
+      if (s >= 1 / 24) return n(s * 24, 1) + " ore/s";
+      if (s >= 1 / 1440) return n(s * 1440, 0) + " min/s";
+      if (s >= 1 / 5000) return n(s * 86400, 1) + " s/s";
+      return "tempo reale";
+    }
+    const presets = [
+      ["Tempo reale", 1 / 86400], ["1 h/s", 1 / 24], ["1 g/s", 1], ["1 set/s", 7], ["1 mese/s", 30.44], ["1 anno/s", 365.25]
+    ];
+    const presetsEl = document.getElementById("presets");
+    presets.forEach(([lab, sp]) => {
+      const b = document.createElement("button");
+      b.className = "btn tiny"; b.textContent = lab;
+      b.onclick = () => {speed = sp; speedSlider.value = speedToSlider(sp);};
+      presetsEl.appendChild(b);
+    });
+    document.getElementById("distSlider").oninput = e => {distK = +e.target.value; document.getElementById("distVal").textContent = distK; updateSizes();};
+    document.getElementById("sizeSlider").oninput = e => {sizeK = +e.target.value; document.getElementById("sizeVal").textContent = sizeK.toLocaleString("it-IT", {minimumFractionDigits: 2}) + "×"; updateSizes();};
+    document.getElementById("distVal").textContent = distK;
+    document.getElementById("sizeVal").textContent = "1,00×";
+    document.getElementById("chkOrbits").onchange = e => orbitLines.forEach(l => l.visible = e.target.checked);
+    let labelsOn = true;
+    document.getElementById("chkLabels").onchange = e => {labelsOn = e.target.checked;};
+    document.getElementById("chkTexReal").onchange = e => {
+      useRealTextures = e.target.checked;
+      applyTextureMaps();
+      if (useRealTextures) loadRealTextures();
+    };
+    document.getElementById("chkStars").onchange = e => stars.visible = e.target.checked;
+    document.getElementById("btnTop").onclick = () => {cam.phi = 0.05; cam.radius = 420;};
+    document.getElementById("btnPlane").onclick = () => {cam.phi = 1.45; cam.radius = 300;};
+    document.getElementById("btnResetCam").onclick = () => {cam.theta = 0.9; cam.phi = 1.05; cam.radius = 270;};
+    document.getElementById("btnResetSet").onclick = () => {
+      const d = document.getElementById("distSlider"), s = document.getElementById("sizeSlider");
+      d.value = 60; s.value = 1;
+      d.dispatchEvent(new Event("input"));
+      s.dispatchEvent(new Event("input"));
+    };
+
+    /* ---------- mobile: toggle impostazioni + scrim ---------- */
+    (function () {
+      const btn = document.getElementById("btnSettings"),
+        set = document.getElementById("settings"),
+        scrim = document.getElementById("scrim");
+      const isTouch = matchMedia("(pointer:coarse)").matches;
+      function closeSet() {set.classList.remove("open"); scrim.classList.remove("open");}
+      btn.onclick = e => {e.stopPropagation(); set.classList.toggle("open"); scrim.classList.toggle("open", set.classList.contains("open"));};
+      scrim.onclick = closeSet;
+      document.getElementById("settingsClose").onclick = closeSet;
+      // hint: versione touch
+      if (isTouch) {
+        document.getElementById("hint").textContent = "1 dito: ruota · 2 dita: zoom · tocca un pianeta per i dettagli";
+        set.onclick = e => {if (e.target === set) closeSet();};
+      }
+    })();
+
+    /* ---------- loop ---------- */
+    const clock = new THREE.Clock();
+    const tmpV = new THREE.Vector3();
+    const moonDir = new THREE.Vector3(), moonDirScene = new THREE.Vector3();
+    let bannerCache = null;
+    function frame() {
+      requestAnimationFrame(frame);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      if (playing) simDays += dt * speed;
+
+      // posizioni
+      PLANETS.forEach(p => {
+        const o = planetObjs[p.id];
+        const {v, rAU, E} = planetScenePos(p, simDays);
+        o.pivot.position.copy(v);
+        o.curR = rAU; o.curE = E;
+        if (p.id === "terra") {
+          // fase ancorata al GMST: meridiano 0° verso RA=GMST (verificato: con tilt su X, rotation.y=GMST è esatto)
+          o.mesh.rotation.y = ((280.4606183 + 360.98564736629 * simDays) % 360) * DEG;
+        } else {
+          o.mesh.rotation.y = 2 * Math.PI * simDays / Math.abs(p.rotD) * (p.rotD < 0 ? -1 : 1);
+        }
+        if (o.clouds) o.clouds.rotation.y = o.mesh.rotation.y * 1.07;
+      });
+      // Sole
+      sun.rotation.y = 2 * Math.PI * simDays / 25.4;
+
+      // Luna: posizione reale da elementi medi (Meeus), distanza visiva invariata
+      const eo = planetObjs["terra"];
+      const mst = moonState(simDays);
+      {
+        const lb = mst.lam * DEG, bb = mst.bet * DEG;
+        moonDir.set(Math.cos(bb) * Math.cos(lb), Math.cos(bb) * Math.sin(lb), Math.sin(bb)); // eclittica (X,Y,Z)
+        moonDirScene.set(moonDir.x, moonDir.z, -moonDir.y); // -> scena
+      }
+      const a = eo.r * 3.1;
+      moonObj.mesh.position.copy(eo.pivot.position).addScaledVector(moonDirScene, a);
+      moonObj.hit.position.copy(moonObj.mesh.position);
+
+      // "prossima eclissi": se la timebar ha superato l'eclissi annunciata, ri-scansiona (una sola volta per incrocio)
+      if (nextEclipse && simDays > nextEclipse.tMax + 1) refreshNextEclipse();
+      // rilevamento eclissi: banner + Luna rossa sangue durante la totalità lunare
+      const ecl = eclipseAt(simDays);
+      let bText = null;
+      if (ecl.lunar) bText = (ecl.lunar === "totale" ? "🌑" : "🌘") + " Eclissi lunare " + ecl.lunar + " in corso";
+      else if (ecl.solar) bText = (ecl.solar === "parziale" ? "🌗" : ecl.solar === "annulare" ? "🌕" : "🌑") + " Eclissi solare " + ecl.solar + " in corso";
+      if (bText !== bannerCache) {
+        bannerCache = bText;
+        const b = document.getElementById("eclipseBanner");
+        if (bText) {b.textContent = bText; b.classList.add("show"); b.classList.toggle("lunar", !!ecl.lunar); b.classList.toggle("solar", !!ecl.solar);}
+        else {b.classList.remove("show");}
+        document.getElementById("hint").style.opacity = bText ? 0 : "";
+      }
+      const cU = ecl.lunar ? (ecl.rU + R_MOON_KM - ecl.off) / (2 * R_MOON_KM) : 0; // copertura ombra (1 = totalità)
+      const f = Math.max(0, Math.min(1, (cU - 0.5) / 0.5));
+      moonObj.mesh.material.color.setRGB(1, 1 - 0.62 * f, 1 - 0.82 * f);
+
+      // target camera
+      if (followId === "sole" || followId === null || followId === undefined) {cam.target.set(0, 0, 0);}
+      else if (followId === "luna") {cam.target.copy(moonObj.mesh.position);}
+      else {const o = planetObjs[followId]; if (o) cam.target.copy(o.pivot.position);}
+      applyCamera();
+
+      // metriche live
+      const curDist = document.getElementById("curDist"), curVel = document.getElementById("curVel");
+      if (infoPanel.classList.contains("open") && followId) {
+        let rAU = null, aAU = null;
+        if (followId === "luna") {rAU = null;}
+        else {const o = planetObjs[followId]; if (o) {rAU = o.curR; aAU = o.data.a;} }
+        if (rAU !== null) {
+          curDist.textContent = rAU.toFixed(3) + " AU (" + Math.round(rAU * AU_KM / 1e6).toLocaleString("it-IT") + " M km)";
+          curVel.textContent = aAU ? visViva(rAU, aAU).toFixed(2) + " km/s" : "—";
+        } else if (followId === "luna") {
+          const dKm = mst.distKm;
+          curDist.textContent = Math.round(dKm).toLocaleString("it-IT") + " km (" + (dKm / AU_KM).toFixed(5) + " AU)";
+          curVel.textContent = "≈1,02 km/s";
+        }
+      }
+
+      // etichette
+      const showL = labelsOn;
+      const put = (el, obj, offY = 0) => {
+        if (!showL) {el.style.opacity = 0; return;}
+        tmpV.copy(obj.position); tmpV.y += offY;
+        tmpV.project(camera);
+        if (tmpV.z > 1) {el.style.opacity = 0; return;}
+        el.style.opacity = 1;
+        el.style.left = ((tmpV.x * 0.5 + 0.5) * innerWidth) + "px";
+        el.style.top = ((-tmpV.y * 0.5 + 0.5) * innerHeight) + "px";
+      };
+      PLANETS.forEach(p => {
+        const o = planetObjs[p.id];
+        put(o.labelEl, o.pivot, o.r * 1.4 + 1);
+      });
+      put(moonObj.labelEl, moonObj.mesh, 1);
+      put(sun.userData.labelEl, sun, (sun.userData.visR || 10) * 1.35);
+
+      // data
+      const now = Date.now();
+      const deltaDays = (simDays - (now - J2000_MS) / 86400000);
+      dateMain.textContent = new Date(J2000_MS + simDays * 86400000).toLocaleString("it-IT", {day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+      // sync campo data (ora locale, come datetime-local): evita campo stantio dopo salti/riproduzione
+      if (document.activeElement !== dateInput) {
+        const d = new Date(J2000_MS + simDays * 86400000);
+        dateInput.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      }
+      dateDelta.textContent = Math.abs(deltaDays) > 0.5 ? (deltaDays > 0 ? "+" : "−") + " " + Math.abs(deltaDays).toLocaleString("it-IT", {maximumFractionDigits: 1}) + " gg rispetto a oggi" : "";
+      speedDisplay.textContent = playing ? fmtSpeed(speed) : "in pausa";
+
+      renderer.render(scene, camera);
+    }
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      updateSheetFrac();
+      updateTimebarVar();
+    });
+    applyCamera();
+    frame();
+  </script>
 </body>
+
 </html>
