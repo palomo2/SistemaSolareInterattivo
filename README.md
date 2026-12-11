@@ -55,7 +55,7 @@ Internet serve solo per three.js e le texture reali; senza rete la scena funzion
 Quando `simDays` cade in una finestra di eclissi appare il banner: "Eclissi solare parziale/annulare/totale in corso" (🌗) o "Eclissi lunare … in corso" (🌘). Per le lunari la Luna diventa progressivamente rossa avvicinandosi alla totalità; per le penombrale resta bianca (corretto fisicamente).
 
 ### Mobile
-Layout responsive (< 760px): timebar compatta, pannello info come bottom-sheet comprimibile, impostazioni off-canvas con scrim, hint touch ("1 dito: ruota · 2 dita: zoom").
+Layout responsive (< 760px): timebar compatta e **retrattile** — collassata di default a una riga (play + data), grip in alto per espandere, scelta persistita in `localStorage`; pannello info come bottom-sheet appoggiato sopra la barra (si riposiziona da solo quando la barra cambia altezza) e comprimibile; impostazioni off-canvas con scrim; preset velocità su una riga scorrevole; hint touch ("1 dito: ruota · 2 dita: zoom").
 
 ## Fisica
 
@@ -87,22 +87,22 @@ Risultati verificati vs Horizons (passo 1–15 min): 2025-03-29 parziale (off≈
 | `README.md` / `TODO.md` / `AGENTS.md` | Documentazione: funzionalità/fisica, lavori aperti, note per le sessioni di lavoro |
 | `LICENSE` / `.gitignore` | Licenza MIT e file ignorati dal git |
 
-### Struttura del file (`app/index.html`, ~1320 righe)
+### Struttura del file (`app/index.html`, ~1370 righe)
 
 | Area | Righe circa | Note |
 |---|---|---|
-| CSS | 7–280 | variabili tema, timebar, pannello, media query mobile |
-| HTML | 282–362 | scene, chips, banner, impostazioni, infoPanel, timebar |
-| `PLANETS` / dati | 364–449 | elementi kepleriani + fatti/descrizioni; costanti AU_KM, GM_SUN, J2000_MS |
-| Texture procedurali + reali | 450–622 | noiseBlobs, bandedTexture, rockyTexture, earth/sun/ring, `loadRealTextures` |
-| Fisica kepleriana | 623–664 | `solveKepler`, `eclipticFromE`, `sceneScale`, `planetScenePos`, `visualRadius` |
-| **Luna Meeus cap. 47** | 665–714 | `moonState(tDays)` → `{lam, bet, distKm, lamSun}` |
-| **Eclissi** | 715–767 | costanti R_SUN/R_MOON/R_EARTH; `earthSunKm`; `eclipseAt` (aS in radianti) |
-| Scena three.js | 769–917 | stelle, Sole, pianeti+anelli, orbite, dimensioni |
-| Camera/pick/UI corpo | 918–1080 | `applyCamera`, `pick`, `selectBody` (pannello), chips |
-| Tempo + eclissi UI | 1081–1182 | `jumpTime`, Oggi, step, slider velocità, preset, `findNextEclipse`/`refreshNextEclipse`, "Vai all'eclissi" |
-| Impostazioni/mobile | 1183–1199 | slider distanza/dimensioni, checkbox, viste camera, off-canvas |
-| **Loop** | 1200–1321 | `frame()`: avanzamento tempo, posizioni Luna reali, rotazione Terra via GMST, **guardia ri-scansione eclissi**, banner/tint rossa, etichette, render |
+| CSS | 7–309 | variabili tema, timebar, pannello, media query mobile (grip retrattile `#tbToggle`, sheet sopra `--tb-h`) |
+| HTML | 312–392 | scene, chips, banner, impostazioni, infoPanel, timebar (+ grip `#tbToggle`) |
+| `PLANETS` / dati | 394–479 | elementi kepleriani + fatti/descrizioni; costanti AU_KM, GM_SUN, J2000_MS |
+| Texture procedurali + reali | 480–652 | noiseBlobs, bandedTexture, rockyTexture, earth/sun/ring, `loadRealTextures` |
+| Fisica kepleriana | 653–694 | `solveKepler`, `eclipticFromE`, `sceneScale`, `planetScenePos`, `visualRadius` |
+| **Luna Meeus cap. 47** | 695–744 | `moonState(tDays)` → `{lam, bet, distKm, lamSun}` |
+| **Eclissi** | 745–797 | costanti R_SUN/R_MOON/R_EARTH; `earthSunKm`; `eclipseAt` (aS in radianti) |
+| Scena three.js | 798–945 | stelle, Sole, pianeti+anelli, orbite, dimensioni |
+| Camera/pick/UI corpo | 946–1108 | `applyCamera`, `pick`, `selectBody` (pannello), chips, retrattilità timebar (`setTbCollapsed`) |
+| Tempo + eclissi UI | 1109–1210 | `jumpTime`, Oggi, step, slider velocità, preset, `findNextEclipse`/`refreshNextEclipse`, "Vai all'eclissi" |
+| Impostazioni/mobile | 1211–1227 | slider distanza/dimensioni, checkbox, viste camera, off-canvas |
+| **Loop** | 1228–1369 | `frame()`: avanzamento tempo, posizioni Luna reali, rotazione Terra via GMST, **guardia ri-scansione eclissi**, banner/tint rossa, etichette, render |
 
 ## Verifica (metodo usato)
 - Ground truth: JPL Horizons API (`COMMAND='301'` Luna / `'10'` Sole, `CENTER='500@399'`, colonne a-apparent).

@@ -169,7 +169,7 @@
     color:var(--dim);font-size:.72rem;z-index:15;opacity:.9;pointer-events:none;
   }
   /* elementi solo-mobile: nascosti su desktop */
-  #btnSettings,#scrim{display:none}
+  #btnSettings,#scrim,#tbToggle{display:none}
   #infoPanel .grabber{display:none}
   @media (max-width:860px){
     #settings{width:200px}
@@ -187,6 +187,25 @@
       border-radius:0;border-left:0;border-right:0;border-bottom:0;
       padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     }
+    /* grip retrattile: comprime la barra a una sola riga (play + data) */
+    #tbToggle{
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      width:100%;border:0;background:none;cursor:pointer;
+      color:rgba(255,255,255,.55);font-size:.8rem;padding:0 0 8px;
+      touch-action:manipulation;
+    }
+    .tb-grip{width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
+    .tb-chev{transition:transform .2s}
+    #timebar.collapsed .tb-chev{transform:rotate(180deg)}
+    #timebar.collapsed{padding-top:7px}
+    #timebar.collapsed #tbToggle{padding-bottom:5px}
+    #timebar.collapsed #stepBtns,
+    #timebar.collapsed #speedRow,
+    #timebar.collapsed #presets,
+    #timebar.collapsed #speedDisplay,
+    #timebar.collapsed #dateDelta{display:none}
+    #timebar.collapsed #dateDisplay{font-size:.82rem}
+    #timebar.collapsed #btnPlay{min-width:0;padding:6px 10px}
     #dateRow{gap:8px}
     #dateDisplay{width:auto;flex:1 1 auto;font-size:.92rem}
     #dateDisplay .d2{font-size:.66rem}
@@ -196,7 +215,8 @@
     .btn.tiny{padding:6px 10px;font-size:.72rem;min-height:30px}
     .btn.primary{min-width:76px}
     #speedRow label{font-size:.7rem}
-    #presets{gap:4px}
+    #presets{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #presets::-webkit-scrollbar{display:none}
     #presets .btn{padding:4px 8px;font-size:.7rem;min-height:28px}
     input[type=range]::-webkit-slider-thumb{width:20px;height:20px}
     input[type=range]::-moz-range-thumb{width:20px;height:20px}
@@ -213,7 +233,7 @@
 
     /* hint: sotto le chips, testuale */
     #hint{
-      left:0;right:0;bottom:auto;top:48px;transform:none;text-align:center;
+      left:0;right:0;bottom:auto;top:56px;transform:none;text-align:center;
       font-size:.66rem;opacity:.75;
     }
 
@@ -228,6 +248,9 @@
     }
     #settings.open{transform:none}
     #settingsClose{display:block}
+    #settings h2{margin-bottom:8px}
+    .row .lab{font-size:.74rem}
+    .chk{font-size:.78rem;padding:2px 0}
     #btnSettings{
       display:inline-flex;align-items:center;justify-content:center;
       position:fixed;right:12px;top:9.5px;z-index:21;
@@ -243,21 +266,25 @@
     }
     #scrim.open{opacity:1;pointer-events:auto}
 
-    /* pannello info: bottom-sheet */
+    /* pannello info: bottom-sheet appoggiato SOPRA la barra temporale
+       (la cui altezza reale arriva in --tb-h dal JS: resta sopra anche se
+       la barra cambia altezza — retrattile, safe-area, pulsanti, ecc.) */
     #infoPanel{
-      left:0;right:0;bottom:0;top:auto;width:auto;max-height:64vh;
+      left:0;right:0;bottom:var(--tb-h,120px);top:auto;width:auto;max-height:56vh;
       border-radius:14px 14px 0 0;border-bottom:0;border-left:0;border-right:0;
       display:block;visibility:hidden;transform:translateY(104%);
       transition:transform .25s ease, visibility 0s .25s;
-      overflow-y:auto;padding:16px 16px calc(14px + env(safe-area-inset-bottom));
+      overflow-y:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
     }
     #infoPanel.open{visibility:visible;transform:none;transition:transform .25s ease}
     #infoClose{font-size:1.2rem;padding:3px 10px}
+    /* tipografia compatta per schermi piccoli */
+    #infoName{font-size:1.05rem}
+    #infoType{font-size:.72rem;margin-bottom:8px}
+    .kv{font-size:.76rem;padding:3.5px 0}
+    #infoDesc{font-size:.74rem;line-height:1.45;margin-top:8px}
     /* stato collassato: barra compatta con nome + X */
-    /* la padding-bottom usa l'altezza reale di #timebar (misurata in JS e
-       passata via --tb-h), così lo stato collassato resta sopra la barra
-       anche se questa cambia altezza (pulsanti a capo, safe-area, ecc.) */
-    #infoPanel.collapsed{max-height:none; padding-bottom:calc(var(--tb-h,120px) + 12px);}
+    #infoPanel.collapsed{max-height:none}
     #infoPanel.collapsed #sheetBody{display:none}
     #infoPanel .grabber{
       position:relative;display:block;width:96px;height:26px;margin:0 auto -6px;
@@ -339,6 +366,9 @@
 
 <!-- barra temporale -->
 <div id="timebar" class="glass">
+  <button id="tbToggle" aria-expanded="true" aria-label="Mostra o nascondi i controlli del tempo">
+    <span class="tb-grip"></span><span class="tb-chev">▾</span>
+  </button>
   <div id="dateRow">
     <button class="btn primary" id="btnPlay">⏸ Pausa</button>
     <div id="dateDisplay"><span id="dateMain">—</span><span id="dateDelta" class="d2"></span></div>
@@ -940,7 +970,9 @@ function applyCamera(){
     // sposta il look-at verso il basso: il corpo resta a circa il 70% della
     // zona libera (un po' sotto il centro, non in cima)
     const halfH=cam.radius*Math.tan(camera.fov*Math.PI/360);
-    const f=(1-sheetFrac)*0.60;
+    // la zona libera esclude anche la barra temporale (retrattile o espansa)
+    const tbFrac=timebarEl.getBoundingClientRect().height/innerHeight;
+    const f=(1-sheetFrac-tbFrac)*0.60;
     const d=(0.5-f)*2*halfH;
     _camAlt.set(t.x-_camUp.x*d, t.y-_camUp.y*d, t.z-_camUp.z*d);
     camera.lookAt(_camAlt);
@@ -1028,6 +1060,21 @@ if(typeof ResizeObserver!=="undefined"){
 } else {
   addEventListener("resize",updateTimebarVar);
 }
+
+/* barra temporale retrattile (mobile): il grip in alto la comprime a una
+   riga essenziale (play + data). La scelta dell'utente viene persistita;
+   al primo avvio su mobile parte già collassata. */
+const tbToggle=document.getElementById("tbToggle");
+function setTbCollapsed(c,persist){
+  timebarEl.classList.toggle("collapsed",c);
+  tbToggle.setAttribute("aria-expanded",String(!c));
+  if(persist){ try{localStorage.setItem("tbCollapsed",c?"1":"0")}catch(e){} }
+}
+tbToggle.addEventListener("click",()=>{
+  setTbCollapsed(!timebarEl.classList.contains("collapsed"),true);
+});
+let tbStored=null; try{tbStored=localStorage.getItem("tbCollapsed")}catch(e){}
+setTbCollapsed(tbStored!==null?tbStored==="1":isMobileSheet(),false);
 function visViva(rAU,aAU){
   const r=rAU*AU_KM, a=aAU*AU_KM;
   return Math.sqrt(GM_SUN*(2/r-1/a));

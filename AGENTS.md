@@ -6,21 +6,22 @@
 
 ## Stato del progetto
 - Struttura repo (dal 2026-12-11): `app/index.html` (unico file runtime), `assets/` (media del README), `README.md`, `TODO.md`, `AGENTS.md`, `LICENSE`, `.gitignore`.
-- `app/index.html` (~1320 righe) è l'unica app: **non** creare dipendenze, build o altri file di runtime. three.js r128 via CDN già presente (riga 363). `assets/` serve solo al README (GIF/screenshot), l'app non lo legge.
+- `app/index.html` (~1370 righe) è l'unica app: **non** creare dipendenze, build o altri file di runtime. three.js r128 via CDN già presente (riga 394). `assets/` serve solo al README (GIF/screenshot), l'app non lo legge.
 - Verificata vs JPL Horizons DE441 (pianeti ~0,001 AU / ~1°; Luna ~0,013°; eclissi solare max aS = 0,2672° identico a HZ). Zero errori console.
 - `TODO.md` = lavori aperti da sviluppare. **Leggerlo all'inizio della sessione** e segnare gli item completati dopo averli fatti davvero (verificati a runtime, non solo a occhio).
 - `README.md` = descrizione funzionalità/fisica; aggiornarlo se si cambiano comportamenti visibili.
 
 ## Mappe rapide in `app/index.html` (righe approssimative)
-- Costanti: `AU_KM`, `GM_SUN`, `J2000_MS` (=946728000000), `DEG` (~riga 372–374); dati `PLANETS[]` con `fact.moons` (riconteggio satelliti nel TODO) ~376–415.
-- Luna Meeus cap. 47: `moonState(tDays)` 665–713 → `{lam, bet, distKm, lamSun}` (gradi).
-- Eclissi: costanti R_SUN_KM/R_MOON_KM/R_EARTH_KM riga 716; `earthSunKm` 717–723; `eclipseAt(tDays)` 724–767. **`aS` in radianti**. Semantica: lunare `side<0`, off=dEM·sin(aL) vs rU−R_M / rU+R_M / rP+R_M → totale/parziale/penombrale; solare `side>0` **topocentrico-esistenziale**: se off<R_E → totale/annulare dal confronto R_M/dP vs R_S/dPS nel punto di taglio (q=√(R_E²−off²)); altrimenti parziale solo se off < R_E + rPm (cono penombra: rPm=R_M+dEM·(R_S+R_M)/dES).
-- UI tempo: `jumpTime` 1089 (chiama `refreshNextEclipse`), btnToday 1090, step-btns ~1091–1093, handler `dateInput` 1095–1098 (`Date.parse(value)` → fuso **locale**); il loop riallinea `dateInput.value` (~1303–1305) salvo `activeElement===dateInput`.
-- Eclissi UI: `nextEclipse`/`findNextEclipse`/`refreshNextEclipse` ~1100–1140 (scansione passo 1 h, max 400 gg; raffinamento ±2 h a **5 min = 1/288** di giorno — non riaprire il bug "1/12"); formato data con `toLocaleString` timeZone:"UTC".
-- `btnEclGo` ~1132–1137: salta a `tMax − 45/1440` giorni.
-- Loop `frame()` da ~1200: rotazione Terra via **GMST** (solo `p.id==="terra"`; gli altri pianeti usano `rotD`), guardia ri-scansione `if(nextEclipse && simDays>nextEclipse.tMax+1) refreshNextEclipse();` (riga 1241) + blocco banner/tint rossa (~righe 1250–1268). Tint: `cU=(rU+R_MOON−off)/(2·R_MOON)`, `f=clamp((cU−0.5)/0.5)` → f=0 per penombrale (Luna bianca, corretto).
-- Elementi DOM chiave: `dateMain`, `speedDisplay`, `infoPanel`, `btnResetCam`, `btnToday`, `dateInput`, `eclipseBanner`, `eclNext`, `btnEclGo`, `hint`.
+- Costanti: `AU_KM`, `GM_SUN`, `J2000_MS` (=946728000000), `DEG` (~riga 402–404); dati `PLANETS[]` con `fact.moons` (riconteggio satelliti nel TODO) ~406–445.
+- Luna Meeus cap. 47: `moonState(tDays)` 696–744 → `{lam, bet, distKm, lamSun}` (gradi).
+- Eclissi: costanti R_SUN_KM/R_MOON_KM/R_EARTH_KM riga 746; `earthSunKm` 747–753; `eclipseAt(tDays)` 754–797. **`aS` in radianti**. Semantica: lunare `side<0`, off=dEM·sin(aL) vs rU−R_M / rU+R_M / rP+R_M → totale/parziale/penombrale; solare `side>0` **topocentrico-esistenziale**: se off<R_E → totale/annulare dal confronto R_M/dP vs R_S/dPS nel punto di taglio (q=√(R_E²−off²)); altrimenti parziale solo se off < R_E + rPm (cono penombra: rPm=R_M+dEM·(R_S+R_M)/dES).
+- UI tempo: `jumpTime` 1136 (chiama `refreshNextEclipse`), btnToday 1137, step-btns ~1138–1140, handler `dateInput` 1142–1145 (`Date.parse(value)` → fuso **locale**); il loop riallinea `dateInput.value` (~1355–1357) salvo `activeElement===dateInput`.
+- Eclissi UI: `nextEclipse`/`findNextEclipse`/`refreshNextEclipse` ~1147–1187 (scansione passo 1 h, max 400 gg; raffinamento ±2 h a **5 min = 1/288** di giorno — non riaprire il bug "1/12"); formato data con `toLocaleString` timeZone:"UTC".
+- `btnEclGo` ~1179–1184: salta a `tMax − 45/1440` giorni.
+- Loop `frame()` da ~1252: rotazione Terra via **GMST** (solo `p.id==="terra"`; gli altri pianeti usano `rotD`), guardia ri-scansione `if(nextEclipse && simDays>nextEclipse.tMax+1) refreshNextEclipse();` (riga ~1293) + blocco banner/tint rossa (~righe 1302–1320). Tint: `cU=(rU+R_MOON−off)/(2·R_MOON)`, `f=clamp((cU−0.5)/0.5)` → f=0 per penombrale (Luna bianca, corretto).
+- Elementi DOM chiave: `dateMain`, `speedDisplay`, `infoPanel`, `btnResetCam`, `btnToday`, `dateInput`, `eclipseBanner`, `eclNext`, `btnEclGo`, `hint`, `tbToggle`.
 - Globali di pagina: `simDays`, `playing`, `speed`, `distK`, `sizeK`, `cam{theta,phi,radius,target}`, `followId`, `planetObjs`, `moonObj` (`.mesh`/`.hit`/`.labelEl`), `sun`, `bannerCache`, `nextEclipse`.
+- UI mobile: timebar **retrattile** — `#tbToggle` (grip) + classe `.collapsed` su `#timebar` (nascoste step/velocità/preset; resta play+data), `setTbCollapsed()` ~1067, scelta persistita in localStorage `tbCollapsed`, default collassata su mobile. Sheet info: `bottom:var(--tb-h)`; `--tb-h` = altezza reale di `#timebar` (ResizeObserver ~1052). `applyCamera` sottrae anche `tbFrac` dalla zona libera.
 
 ## Test a runtime (browser)
 - I tool browser si chiamano **solo dentro `execute`**; `browser.evaluate` prende `tabID` + `expression`, restituisce `{tab, value}` → unwrap `.value`; avvolgere in IIFE (scope globale condiviso).
